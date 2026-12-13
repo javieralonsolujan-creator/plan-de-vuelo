@@ -42,7 +42,7 @@ main.noside{grid-template-columns:minmax(0,1fr) 0}
 main.noside aside{display:none}
 
 #map{position:relative;overflow:hidden;background:var(--sea);touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
-#map.add,#map.mark{cursor:crosshair}#map.ruler,#map.cal{cursor:crosshair}
+#map.add,#map.mark,#map.tac{cursor:crosshair}#map.ruler,#map.cal{cursor:crosshair}
 #layer{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}
 #tiles{position:absolute;left:0;top:0}#tiles img{position:absolute;display:block;pointer-events:none;max-width:none}
 #layer img{display:block;pointer-events:none;-webkit-user-drag:none}
@@ -120,7 +120,7 @@ textarea{min-height:180px;font:13px/1.4 ui-monospace,monospace}
  <div class="seg" role="group" aria-label="Herramienta">
   <button data-tool="pan" title="Mover el mapa y arrastrar puntos (1)"><svg class="i" viewBox="0 0 24 24"><path d="M12 2v20M2 12h20M12 2l-3 3M12 2l3 3M12 22l-3-3M12 22l3-3M2 12l3-3M2 12l3 3M22 12l-3-3M22 12l-3 3"/></svg> <span class="lbl">Mover</span></button>
   <button data-tool="add" title="Añadir puntos de ruta (2)"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="10" r="3"/><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/></svg> <span class="lbl">Añadir</span></button>
-  <button data-tool="mark" title="Añadir referencias visuales: molinos, iglesias, vías de tren… (4)"><svg class="i" viewBox="0 0 24 24"><path d="M5 21V4M5 4h12l-3 4 3 4H5"/></svg> <span class="lbl">Referencia</span></button><button data-tool="ruler" title="Medir sin cambiar el plan (4)"><svg class="i" viewBox="0 0 24 24"><path d="M3 17L17 3l4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/></svg> <span class="lbl">Regla</span></button>
+  <button data-tool="mark" title="Añadir referencias visuales: molinos, iglesias, vías de tren… (4)"><svg class="i" viewBox="0 0 24 24"><path d="M5 21V4M5 4h12l-3 4 3 4H5"/></svg> <span class="lbl">Referencia</span></button><button data-tool="tac" title="Enemigos, aliados y zonas calientes (5)"><svg class="i" viewBox="0 0 24 24"><path d="M12 3l8 9-8 9-8-9z"/></svg> <span class="lbl">Táctico</span></button><button data-tool="ruler" title="Medir sin cambiar el plan (4)"><svg class="i" viewBox="0 0 24 24"><path d="M3 17L17 3l4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/></svg> <span class="lbl">Regla</span></button>
  </div>
  <button id="undoBtn" title="Deshacer (Ctrl+Z)"><svg class="i" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg> <span class="lbl">Deshacer</span></button>
  <span class="grow"></span>
@@ -281,7 +281,7 @@ function renderEd(){const p=P(),w=p.wps[sel];$('#ed').hidden=!w;if(!w){edFor=nul
  const st=stats(),l=st.legs[sel-1],n=st.legs[sel];
  $('#wInfo').textContent=`Punto ${sel+1} · cuadrícula ${gref(w)} · ${xz(w)} m`+(l?` · llegas con rumbo ${fB(l.b)}`:'')+(n?` · sales con rumbo ${fB(n.b)}`:'');}
 function renderAll(){renderHead();renderLog();draw();hint()}
-function hint(){const t={pan:'',add:'Toca el mapa para añadir puntos. Arrastra un punto para moverlo.',ruler:ruler.length===1?'Toca el segundo punto':'Regla: toca dos puntos para medir rumbo y distancia',mark:lineDraw?'Toca el mapa para seguir la línea. Pulsa Terminar al acabar.':'Toca el mapa para añadir una referencia, o toca una existente para editarla.'}[tool];$('#lineDone').hidden=!lineDraw;
+function hint(){const t={pan:'',add:'Toca el mapa para añadir puntos. Arrastra un punto para moverlo.',ruler:ruler.length===1?'Toca el segundo punto':'Regla: toca dos puntos para medir rumbo y distancia',mark:lineDraw?'Toca el mapa para seguir la línea. Pulsa Terminar al acabar.':'Toca el mapa para añadir una referencia, o toca una existente para editarla.',tac:lineDraw?'Toca el mapa para dibujar el contorno de la zona. Pulsa Terminar al acabar.':'Táctico: toca el mapa para marcar enemigos, aliados o zonas calientes.'}[tool];$('#lineDone').hidden=!lineDraw;
  $('#hintT').textContent=calPts?(calPts.length<1?'Calibrar: toca el primer punto de referencia':'Calibrar: toca el segundo punto'):t;
  document.querySelectorAll('[data-tool]').forEach(b=>b.classList.toggle('on',b.dataset.tool===tool&&!calPts));map.className=calPts?'cal':tool}
 function select(i,center){sel=i;renderLog();draw();if(center&&P().wps[i])centerOn([P().wps[i]])}
@@ -297,7 +297,7 @@ const ptrs=new Map();let G=null;
 const rel=e=>{const r=map.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}};
 function hit(x,y){const w=P().wps;let best=-1,bd=26;w.forEach((n,i)=>{const s=toS(n),d=Math.hypot(s.x-x,s.y-y);if(d<bd){bd=d;best=i}});return best}
 map.addEventListener('pointerdown',e=>{if(e.target.closest('#zoom,#lineDone'))return;map.setPointerCapture(e.pointerId);const q=rel(e);ptrs.set(e.pointerId,q);
- if(ptrs.size===1){const hi=calPts||tool==='ruler'||tool==='mark'?-1:hit(q.x,q.y);G={t:hi>=0?'drag':'pan',i:hi,sx:q.x,sy:q.y,tx:V.tx,ty:V.ty,moved:false,snapped:false}}
+ if(ptrs.size===1){const hi=calPts||tool==='ruler'||tool==='mark'||tool==='tac'?-1:hit(q.x,q.y);G={t:hi>=0?'drag':'pan',i:hi,sx:q.x,sy:q.y,tx:V.tx,ty:V.ty,moved:false,snapped:false}}
  else if(ptrs.size===2){const[a,b]=[...ptrs.values()];G={t:'pinch',d:Math.hypot(a.x-b.x,a.y-b.y),mx:(a.x+b.x)/2,my:(a.y+b.y)/2,s:V.s,tx:V.tx,ty:V.ty,moved:true}}});
 map.addEventListener('pointermove',e=>{const q=rel(e);if(e.pointerType==='mouse'){hover=toN(q.x,q.y);showCoord(hover)}
  if(!ptrs.has(e.pointerId)||!G)return;ptrs.set(e.pointerId,q);
@@ -315,7 +315,7 @@ function up(e){if(!ptrs.has(e.pointerId))return;const q=rel(e);ptrs.delete(e.poi
  const n=toN(q.x,q.y);if(n.x<0||n.y<0||n.x>1||n.y>1)return;showCoord(n);
  if(calPts){calPts.push(n);draw();hint();if(calPts.length===2)calDialog();return}
  if(tool==='ruler'){ruler=ruler.length>=2?[n]:[...ruler,n];draw();hint();return}
- if(tool==='mark')return markTap(n,q.x,q.y);
+ if(tool==='mark'||tool==='tac')return markTap(n,q.x,q.y);
  const hi=hit(q.x,q.y);if(hi>=0)return select(hi);
  if(tool==='add')addWp(n);else select(-1)}
 map.addEventListener('pointerup',up);map.addEventListener('pointercancel',up);
@@ -346,7 +346,7 @@ document.addEventListener('keydown',e=>{if(e.target.matches('input,textarea'))re
  if((e.ctrlKey||e.metaKey)&&e.key==='z'){e.preventDefault();doUndo()}
  else if(e.key==='Delete'||e.key==='Backspace'){if(sel>=0)delWp(sel)}
  else if(e.key==='Escape'){if(!$('#sheet').hidden)closeSheet();else{calPts=null;ruler=[];select(-1);hint()}}
- else if(e.key==='1'||e.key==='2'||e.key==='3'||e.key==='4'){tool=['pan','add','mark','ruler'][e.key-1];lineDraw=null;calPts=null;ruler=[];hint();draw()}
+ else if(e.key==='1'||e.key==='2'||e.key==='3'||e.key==='4'||e.key==='5'){tool=['pan','add','mark','ruler','tac'][e.key-1];lineDraw=null;calPts=null;ruler=[];hint();draw()}
  else if(e.key==='+')$('#zin').click();else if(e.key==='-')$('#zout').click()});
 
 function summary(){const p=P(),st=stats();let t=`PLAN DE VUELO: ${p.name}\nVelocidad: ${S.spdUnit==='kt'?Math.round(p.speed/1.852)+' kt':Math.round(p.speed)+' km/h'}\n\n`;
@@ -518,9 +518,11 @@ const MK={mill:{n:'Molino',g:'<path d="M0 0L-7 -7M0 0L7 -7M0 0L7 7M0 0L-7 7"/><c
  rally:{n:'Punto de reunión',col:'#16823a',g:'<path d="M-4 9V-9M-4 -9L7 -5L-4 -1" fill="#16823a"/>'},
  exfil:{n:'Extracción',col:'#c46a00',g:'<path d="M0 9V-8M-6 -2L0 -8L6 -2M-8 9H8"/>'},
  infil:{n:'Inserción',col:'#16823a',g:'<path d="M0 -9V8M-6 2L0 8L6 2M-8 -9H8"/>'},
- enemy:{n:'Enemigo',red:true,g:'<path d="M0 -9L9 0L0 9L-9 0Z" fill="#d11a1a" stroke="none"/>'},
- hotc:{n:'Zona caliente (círculo)',red:true,circle:true,g:'<circle r="6" fill="#d11a1a" stroke="none"/>'},
- hotp:{n:'Zona caliente (área)',line:true,area:true}};
+ enemy:{n:'Enemigo',tac:true,red:true,g:'<path d="M0 -9L9 0L0 9L-9 0Z" fill="#d11a1a" stroke="none"/>'},
+ ally:{n:'Aliado',tac:true,col:'#16823a',g:'<rect x="-8" y="-6" width="16" height="12" rx="1" fill="#16823a" stroke="none"/>'},
+ hotc:{n:'Zona caliente (círculo)',tac:true,red:true,circle:true,g:'<circle r="6" fill="#d11a1a" stroke="none"/>'},
+ hotp:{n:'Zona caliente (área)',tac:true,line:true,area:true}};
+const grpOf=t=>MK[t]&&MK[t].tac?'tac':'mark';
 const ENEMY_WARN=1000;
 function segDist(A,B,C){const dx=B.x-A.x,dy=B.y-A.y,L=dx*dx+dy*dy;let t=L?((C.x-A.x)*dx+(C.y-A.y)*dy)/L:0;t=Math.max(0,Math.min(1,t));return Math.hypot(A.x+dx*t-C.x,A.y+dy*t-C.y)}
 function inPoly(p,P){let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const a=P[i],b=P[j];if((a.y>p.y)!==(b.y>p.y)&&p.x<(b.x-a.x)*(p.y-a.y)/(b.y-a.y)+a.x)c=!c}return c}
@@ -532,7 +534,7 @@ function threats(a,b){const A=toM(a),B=toM(b),hot=[];let en=null;
  return{hot,en}}
 let lineDraw=null;
 const marks=()=>Array.isArray(S.marks)?S.marks:(S.marks=[]);
-function hitMark(x,y){let best=null,bd=24;for(const m of marks()){const ps=m.pts||[m];for(const p of ps){const s=toS(p),d=Math.hypot(s.x-x,s.y-y);if(d<bd){bd=d;best=m}}}return best}
+function hitMark(x,y,g){let best=null,bd=24;for(const m of marks()){if(g&&grpOf(m.t)!==g)continue;const ps=m.pts||[m];for(const p of ps){const s=toS(p),d=Math.hypot(s.x-x,s.y-y);if(d<bd){bd=d;best=m}}}return best}
 function drawMarks(T){let h='';const lab=V.s*img.W/worldM()>0.25;
  for(const m of marks()){const ty=MK[m.t]||MK.other;
   if(ty.line){if(!m.pts||m.pts.length<1)continue;const pts=m.pts.map(toS).map(q=>q.x.toFixed(1)+','+q.y.toFixed(1)).join(' ');
@@ -545,10 +547,10 @@ function drawMarks(T){let h='';const lab=V.s*img.W/worldM()>0.25;
   h+=`<g transform="translate(${q.x.toFixed(1)} ${q.y.toFixed(1)})"><circle r="14" fill="#fff" stroke="${mc}" stroke-width="2.5"/><g fill="none" stroke="${mc}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${ty.g}</g></g>`;
   if(lab&&(m.name||ty.n))h+=T(q.x,q.y+29,m.name||ty.n,ty.col||(ty.red?'#d11a1a':'#123d7a'),15)}
  return h}
-function markSheet(n,m){const isNew=!m;const cur=m?m.t:'mill';
- openSheet(`<h3>${isNew?'Nueva referencia':'Editar referencia'}</h3><p>Elige qué es. Las líneas (vía de tren) se dibujan tocando varios puntos.</p>
- <div class="btns f" id="mkT">${Object.entries(MK).map(([k,v])=>`<button data-k="${k}" class="${k===cur?'on':''}">${esc(v.n)}</button>`).join('')}</div>
- <div class="f" id="mkRw"><label for="mkR">Radio de la zona (m)</label><input id="mkR" class="num" type="number" inputmode="numeric" min="20" value="${m&&m.r?m.r:300}"></div><div class="f"><label for="mkN">Nombre o nota (opcional)</label><input id="mkN" value="${esc(m?m.name:'')}" placeholder="p. ej. Molino de Lucy"></div>
+function markSheet(n,m){const isNew=!m,grp=m?grpOf(m.t):(tool==='tac'?'tac':'mark');const cur=m?m.t:(grp==='tac'?'enemy':'mill');
+ openSheet(`<h3>${grp==='tac'?(isNew?'Nueva marca táctica':'Editar marca táctica'):(isNew?'Nueva referencia':'Editar referencia')}</h3><p>${grp==='tac'?'Elige qué es. La zona (área) se dibuja tocando su contorno.':'Elige qué es. Las líneas (vía de tren) se dibujan tocando varios puntos.'}</p>
+ <div class="btns f" id="mkT">${Object.entries(MK).filter(([k])=>grpOf(k)===grp).map(([k,v])=>`<button data-k="${k}" class="${k===cur?'on':''}">${esc(v.n)}</button>`).join('')}</div>
+ <div class="f" id="mkRw"><label for="mkR">Radio de la zona (m)</label><input id="mkR" class="num" type="number" inputmode="numeric" min="20" value="${m&&m.r?m.r:300}"></div><div class="f"><label for="mkN">Nombre o nota (opcional)</label><input id="mkN" value="${esc(m?m.name:'')}" placeholder="${grp==='tac'?'p. ej. BTR, AA, Equipo 2':'p. ej. Molino de Lucy'}"></div>
  <div class="btns">${isNew?'':'<button class="danger" id="mkDel">Eliminar</button>'}${!isNew&&MK[m.t].line?'<button id="mkMore">Añadir puntos</button>':''}<button data-close>Cancelar</button><button class="pri" id="mkOk">${isNew?'Añadir':'Guardar'}</button></div>`);
  let t=cur;const rr=()=>$('#mkRw').hidden=!MK[t].circle;rr();$('#mkT').onclick=e=>{const b=e.target.closest('button');if(!b)return;t=b.dataset.k;rr();$('#mkT').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b))};
  $('#mkOk').onclick=()=>{const name=$('#mkN').value.trim();
@@ -558,7 +560,7 @@ function markSheet(n,m){const isNew=!m;const cur=m?m.t:'mill';
  if($('#mkDel'))$('#mkDel').onclick=()=>{S.marks=marks().filter(x=>x!==m);if(lineDraw===m)lineDraw=null;saveSettings();closeSheet();hint();draw();renderLog()};
  if($('#mkMore'))$('#mkMore').onclick=()=>{lineDraw=m;closeSheet();hint();draw()};
  setTimeout(()=>$('#mkN').focus(),50)}
-function markTap(n,x,y){if(lineDraw){lineDraw.pts.push(n);saveSettings();draw();renderLogSoon();return}const m=hitMark(x,y);markSheet(n,m)}
+function markTap(n,x,y){if(lineDraw){lineDraw.pts.push(n);saveSettings();draw();renderLogSoon();return}const m=hitMark(x,y,tool==='tac'?'tac':'mark');markSheet(n,m)}
 $('#lineDone').onclick=()=>{if(lineDraw&&lineDraw.pts.length<(lineDraw.t==='hotp'?3:2))S.marks=marks().filter(x=>x!==lineDraw);lineDraw=null;saveSettings();hint();draw();renderLog()};
 
 /* ---------- inicio ---------- */
