@@ -43,8 +43,8 @@ main.noside aside{display:none}
 
 #map{position:relative;overflow:hidden;background:var(--sea);touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
 #map.add,#map.mark,#map.tac{cursor:crosshair}#map.ruler,#map.cal{cursor:crosshair}
-#layer{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}
-#tiles{position:absolute;left:0;top:0}#tiles img{position:absolute;display:block;pointer-events:none;max-width:none}
+#layer{position:absolute;left:0;top:0;transform-origin:0 0}
+#tiles{position:absolute;left:0;top:0;overflow:visible}#tiles img{position:absolute;display:block;pointer-events:none;max-width:none}
 #layer img{display:block;pointer-events:none;-webkit-user-drag:none}
 #blank{background:#eef0e6;background-image:linear-gradient(135deg,#e7eadc 25%,transparent 25%,transparent 50%,#e7eadc 50%,#e7eadc 75%,transparent 75%);background-size:64px 64px}
 #ovc{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
@@ -221,8 +221,13 @@ function centerOn(pts){if(!pts.length)return fit();let x0=1,y0=1,x1=0,y1=0;for(c
  V.s=s;V.tx=cw/2-(x0+x1)/2*img.W*s;V.ty=ch/2-(y0+y1)/2*img.H*s;draw()}
 
 let raf=0;function draw(){if(!raf)raf=requestAnimationFrame(paint)}
-function paint(){raf=0;layer.style.transform=`translate(${V.tx}px,${V.ty}px) scale(${V.s})`;
- const cw=map.clientWidth,ch=map.clientHeight;let h='';
+function paint(){raf=0;const cw=map.clientWidth,ch=map.clientHeight;
+ if(!tilesEl.hidden){layer.style.transform='none';const bc=tilesEl.firstChild,dp=Math.min(window.devicePixelRatio||1,2);if(bc.width!==Math.round(cw*dp)||bc.height!==Math.round(ch*dp)){bc.width=Math.round(cw*dp);bc.height=Math.round(ch*dp);bc.style.width=cw+'px';bc.style.height=ch+'px'}
+  const g=bc.getContext('2d');g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,bc.width,bc.height);g.imageSmoothingQuality='high';
+  for(let i=0;i<TI.length;i++){const im=TI[i];if(!im.complete||!im.naturalWidth)continue;const[a0,b0,c0,d0]=TB[i],X0=V.tx+a0*V.s,Y0=V.ty+b0*V.s,X1=V.tx+c0*V.s,Y1=V.ty+d0*V.s;if(X1<0||Y1<0||X0>cw||Y0>ch)continue;
+   const cx0=Math.max(0,X0),cy0=Math.max(0,Y0),cx1=Math.min(cw,X1),cy1=Math.min(ch,Y1),kx=im.naturalWidth/(X1-X0),ky=im.naturalHeight/(Y1-Y0);
+   g.drawImage(im,(cx0-X0)*kx,(cy0-Y0)*ky,(cx1-cx0)*kx,(cy1-cy0)*ky,Math.floor(cx0*dp),Math.floor(cy0*dp),Math.ceil((cx1-cx0)*dp)+1,Math.ceil((cy1-cy0)*dp)+1)}}
+ else layer.style.transform=`translate(${V.tx}px,${V.ty}px) scale(${V.s})`;let h='';
  const T=(x,y,t,c,sz,a='middle',st='#fff')=>`<text x="${x}" y="${y}" fill="${c}" stroke="${st}" stroke-width="4" font-size="${sz}" text-anchor="${a}">${esc(t)}</text>`;
  /* cuadrícula */
  if(S.showGrid||!img.src){const g=S.grid/mpp();let k=1;while(g*k*V.s<16)k*=2;const st=g*k,ss=st*V.s,lab=ss>=30;
@@ -410,8 +415,9 @@ function calDialog(){const [a,b]=calPts,px=Math.hypot((b.x-a.x)*img.W,(b.y-a.y)*
 /* ---------- imagen del mapa ---------- */
 function keep(W,H,k){if(!k||!img.W)return;const cx=map.clientWidth/2,cy=map.clientHeight/2,n=toN(cx,cy),r=img.W/W;V.s*=r;img={...img,W,H};V.tx=cx-n.x*W*V.s;V.ty=cy-n.y*H*V.s}
 function setImg(src,k){return new Promise(res=>{const im=new Image();im.onload=()=>{const W=im.naturalWidth,H=im.naturalHeight;keep(W,H,k);img={W,H,src};imgEl.src=src;imgEl.hidden=false;blank.hidden=true;tilesEl.hidden=true;imgEl.style.width=W+'px';imgEl.style.height=H+'px';if(!k)fit();renderAll();res(true)};im.onerror=()=>{toast('No se pudo cargar el mapa');res(false)};im.src=src})}
-function setTiles(L,k){keep(L.W,L.H,k);img={W:L.W,H:L.H,src:L.id};const b=i=>Math.round(i*L.W/L.n);tilesEl.innerHTML=Array.from({length:L.n*L.n},(_,i)=>{const r=Math.floor(i/L.n),c=i%L.n;return `<img alt="" src="${L.dir}/r${r}c${c}.jpg" style="left:${b(c)}px;top:${b(r)}px;width:${b(c+1)-b(c)+.6}px;height:${b(r+1)-b(r)+.6}px">`}).join('');
- tilesEl.style.width=L.W+'px';tilesEl.style.height=L.H+'px';tilesEl.hidden=false;imgEl.hidden=true;blank.hidden=true;if(!k)fit();renderAll()}
+let TB=[],TI=[];
+function setTiles(L,k){keep(L.W,L.H,k);img={W:L.W,H:L.H,src:L.id};const b=i=>Math.round(i*L.W/L.n);TB=[];TI=[];tilesEl.innerHTML='<canvas id="basec" style="position:absolute;left:0;top:0"></canvas>';for(let i=0;i<L.n*L.n;i++){const r=Math.floor(i/L.n),c=i%L.n;TB.push([b(c),b(r),b(c+1),b(r+1)]);const im=new Image();im.onload=draw;im.src=`${L.dir}/r${r}c${c}.jpg`;TI.push(im)}
+ tilesEl.style.width=tilesEl.style.height='0';tilesEl.hidden=false;imgEl.hidden=true;blank.hidden=true;if(!k)fit();renderAll()}
 function setBlank(){img={W:2048,H:2048};imgEl.hidden=true;tilesEl.hidden=true;imgEl.removeAttribute('src');blank.hidden=false;blank.style.width=blank.style.height='2048px';fit();renderAll()}
 const PLACES=[['Saint-Gengoulph',40,133],['Hautevesnes',120,230],['Courchamps',295,197],['Airfield North',390,143],['Bonnesvalyn',640,103],['Buire',712,232],['Epaux-Bezu',820,227],['Licy-Clignon',360,303],['Monthiers',507,290],['Fort Douay',718,357],['Hill 193',510,397],['Eloup',95,415],['Bussiares',250,404],['Torcy-en-Valois',380,427],['Givry',510,425],['Belleau',472,462],['Etrepilly',748,452],['Le Verger Farm',905,505],['Champillon',218,610],['Outpost Bravo',380,612],['Bouresches',575,650],['Airfield South',843,653],['Marigny-en-Orxois',88,688],['Lucy-le-Bocage',400,700],['Vaux',822,812],['Fort de Vaux',890,831],['Monneaux',837,895],['Paris Farm',240,893],['Coupru',335,937],['Essomes-sur-Marne',935,965]].map(([n,x,y])=>({n,x:x*12,z:12000-y*12}));
 const WORLD=12032;const worldM=()=>S.layer==='custom'&&hasCustom()?S.mapW:WORLD;
