@@ -230,6 +230,11 @@ function paint(){raf=0;layer.style.transform=`translate(${V.tx}px,${V.ty}px) sca
   let d='',lt='';const pad=v=>String(Math.round(v*mpp()/100)).padStart(3,'0');
   for(let wx=Math.ceil(wx0/st)*st;wx<=wx1;wx+=st){const x=wx*V.s+V.tx;d+=`M${x.toFixed(1)} ${Math.max(0,V.ty)}V${Math.min(ch,img.H*V.s+V.ty)}`;if(lab)lt+=T(x+4,Math.max(0,V.ty)+18,pad(wx),'#fff',15,'start','rgba(15,17,19,.85)')}
   for(let n=Math.ceil((img.H-wy1)/st);img.H-n*st>=wy0;n++){const wy=img.H-n*st,y=wy*V.s+V.ty;d+=`M${Math.max(0,V.tx)} ${y.toFixed(1)}H${Math.min(cw,img.W*V.s+V.tx)}`;if(lab)lt+=T(Math.max(0,V.tx)+4,y-4,pad(n*st),'#fff',15,'start','rgba(15,17,19,.85)')}
+  const sg=100/mpp(),sp=sg*V.s;let sd='',sl='';
+  if(sp>=22&&S.grid>100){const sl2=sp>=46;
+   for(let wx=Math.ceil(wx0/sg)*sg;wx<=wx1;wx+=sg){const m=Math.round(wx*mpp()/100);if(m%Math.round(S.grid/100)===0)continue;const x=wx*V.s+V.tx;sd+=`M${x.toFixed(1)} ${Math.max(0,V.ty)}V${Math.min(ch,img.H*V.s+V.ty)}`;if(sl2)sl+=T(x+3,Math.max(0,V.ty)+34,pad(wx),'#fff',12,'start','rgba(15,17,19,.8)')}
+   for(let n=Math.ceil((img.H-wy1)/sg);img.H-n*sg>=wy0;n++){if(n%Math.round(S.grid/100)===0)continue;const wy=img.H-n*sg,y=wy*V.s+V.ty;sd+=`M${Math.max(0,V.tx)} ${y.toFixed(1)}H${Math.min(cw,img.W*V.s+V.tx)}`;if(sl2)sl+=T(Math.max(0,V.tx)+40,y-3,pad(n*sg),'#fff',12,'start','rgba(15,17,19,.8)')}
+   h+=`<path d="${sd}" stroke="rgba(0,0,0,.3)" stroke-width="2" fill="none"/><path d="${sd}" stroke="rgba(255,255,255,.45)" stroke-width=".8" stroke-dasharray="6 4" fill="none"/>`+sl}
   h+=`<path d="${d}" stroke="rgba(0,0,0,.45)" stroke-width="3" fill="none"/><path d="${d}" stroke="rgba(255,255,255,.7)" stroke-width="1.2" fill="none"/>`+lt}
  h+=drawPlaces(T)+drawMarks(T);
  /* ruta */
