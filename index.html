@@ -207,7 +207,7 @@ function fT(s){s=Math.round(s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60
 const spdMs=()=>Math.max(1,+P().speed||160)/3.6;
 function gref(n){const gx=n.x*img.W*mpp(),gy=(1-n.y)*img.H*mpp(),f=v=>String(Math.max(0,Math.floor(v/100))).padStart(3,'0');return f(gx)+' '+f(gy)}
 const xz=n=>'X '+Math.round(n.x*img.W*mpp())+' · Z '+Math.round((1-n.y)*img.H*mpp());
-function stats(){const w=P().wps;let tot=0;const legs=[];for(let i=1;i<w.length;i++){const l=leg(w[i-1],w[i]);tot+=l.d;legs.push({...l,pw:pwCross(w[i-1],w[i]),th:threats(w[i-1],w[i]),t:l.d/spdMs(),cum:tot/spdMs(),cd:tot})}return{legs,tot,time:tot/spdMs()}}
+function stats(){const w=P().wps;let tot=0;const legs=[];for(let i=1;i<w.length;i++){const l=leg(w[i-1],w[i]);tot+=l.d;legs.push({...l,pw:pwCross(w[i-1],w[i]),wt:watCross(w[i-1],w[i]),th:threats(w[i-1],w[i]),t:l.d/spdMs(),cum:tot/spdMs(),cd:tot})}return{legs,tot,time:tot/spdMs()}}
 
 /* ---------- vista ---------- */
 const toS=n=>({x:n.x*img.W*V.s+V.tx,y:n.y*img.H*V.s+V.ty});
@@ -254,6 +254,7 @@ function paint(){raf=0;layer.style.transform=`translate(${V.tx}px,${V.ty}px) sca
    +T((a.x+b.x)/2,(a.y+b.y)/2-12,fB(l.b)+'  '+fD(l.d)+'  '+fT(l.d/spdMs()),'#00708a',19)}}
  /* calibración */
  if(calPts&&calPts.length){const a=toS(calPts[0]);h+=`<circle cx="${a.x}" cy="${a.y}" r="8" fill="#ff8a3d" stroke="#fff" stroke-width="2"/>`;if(calPts[1]){const b=toS(calPts[1]);h+=`<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="#ff8a3d" stroke-width="3"/><circle cx="${b.x}" cy="${b.y}" r="8" fill="#ff8a3d" stroke="#fff" stroke-width="2"/>`}}
+ for(const l of stats().legs)for(const c of l.wt){const q=toS(c);h+=`<circle cx="${q.x.toFixed(1)}" cy="${q.y.toFixed(1)}" r="10" fill="#1f6fbf" stroke="#fff" stroke-width="3"/><path d="M${(q.x-5).toFixed(1)} ${(q.y+1).toFixed(1)}q2.5 -3 5 0t5 0" fill="none" stroke="#fff" stroke-width="2"/>`}
  for(const l of stats().legs)for(const c of l.pw){const q=toS(c);h+=`<circle cx="${q.x.toFixed(1)}" cy="${q.y.toFixed(1)}" r="11" fill="#e01f1f" stroke="#fff" stroke-width="3"/>`+T(q.x,q.y+5,'!','#fff',17,'middle','none')}
  ov.innerHTML=h;paintDetails();$('#dtB').classList.toggle('on',!!S.ovl);
  /* barra de escala */
@@ -266,7 +267,7 @@ function renderHead(){const p=P();$('#planBtn').textContent=p.name||'Plan';if(do
  if(document.activeElement!==$('#pSpd'))$('#pSpd').value=S.spdUnit==='kt'?Math.round(p.speed/1.852):Math.round(p.speed);$('#spdU').textContent=S.spdUnit==='kt'?'kt':'km/h'}
 function renderLog(){const p=P(),st=stats();
  $('#tD').textContent=fD(st.tot);$('#tT').textContent=fT(st.time);$('#tL').textContent=st.legs.length;
- $('#log').innerHTML=p.wps.length?p.wps.map((w,i)=>{const l=st.legs[i-1];return `<li data-i="${i}" class="${i===sel?'sel':''}"><span class="dot">${i+1}</span><div><div class="nm">${esc(w.name||'Punto '+(i+1))}</div><div class="sub num">${gref(w)}${w.alt?' · '+esc(w.alt):''}${l?' · '+fD(l.d)+' · '+fT(l.t):' · salida'}${w.note?' · '+esc(w.note):''}${l&&l.pw.length?'<b style="color:#e01f1f"> · cruza línea eléctrica'+(l.pw.length>1?' ×'+l.pw.length:'')+'</b>':''}${l&&l.th.hot.length?'<b style="color:#d11a1a"> · atraviesa '+esc(l.th.hot.join(', '))+'</b>':''}${l&&l.th.en?'<b style="color:#d11a1a"> · pasa a '+Math.round(l.th.en.d)+' m de '+esc(l.th.en.name)+'</b>':''}</div></div><div class="brg">${l?fB(l.b):''}</div><div class="cum">${l?fT(l.cum):'0:00'}</div></li>`}).join('')
+ $('#log').innerHTML=p.wps.length?p.wps.map((w,i)=>{const l=st.legs[i-1];return `<li data-i="${i}" class="${i===sel?'sel':''}"><span class="dot">${i+1}</span><div><div class="nm">${esc(w.name||'Punto '+(i+1))}</div><div class="sub num">${gref(w)}${w.alt?' · '+esc(w.alt):''}${l?' · '+fD(l.d)+' · '+fT(l.t):' · salida'}${w.note?' · '+esc(w.note):''}${l&&l.pw.length?'<b style="color:#e01f1f"> · cruza línea eléctrica'+(l.pw.length>1?' ×'+l.pw.length:'')+'</b>':''}${l&&l.wt.length?'<b style="color:#1f6fbf"> · cruza '+[...new Set(l.wt.map(x=>watName(x.k)))].join(' y ')+(l.wt.length>1?' ('+l.wt.length+')':'')+'</b>':''}${l&&l.th.hot.length?'<b style="color:#d11a1a"> · atraviesa '+esc(l.th.hot.join(', '))+'</b>':''}${l&&l.th.en?'<b style="color:#d11a1a"> · pasa a '+Math.round(l.th.en.d)+' m de '+esc(l.th.en.name)+'</b>':''}</div></div><div class="brg">${l?fB(l.b):''}</div><div class="cum">${l?fT(l.cum):'0:00'}</div></li>`}).join('')
  :'<li class="empty" style="display:block;cursor:default">Elige <b>Añadir</b> y toca el mapa para colocar el primer punto. Cada toque añade un punto después del seleccionado.</li>';
  renderEd()}
 let edFor=null;
@@ -344,7 +345,7 @@ document.addEventListener('keydown',e=>{if(e.target.matches('input,textarea'))re
  else if(e.key==='+')$('#zin').click();else if(e.key==='-')$('#zout').click()});
 
 function summary(){const p=P(),st=stats();let t=`PLAN DE VUELO: ${p.name}\nVelocidad: ${S.spdUnit==='kt'?Math.round(p.speed/1.852)+' kt':Math.round(p.speed)+' km/h'}\n\n`;
- p.wps.forEach((w,i)=>{const l=st.legs[i-1];t+=`${i+1}. ${w.name||'Punto '+(i+1)} [${gref(w)}]${w.alt?' alt '+w.alt:''}`+(l?`  RUMBO ${fB(l.b)}  ${fD(l.d)}  ${fT(l.t)}  (acum. ${fT(l.cum)})`:'  SALIDA')+(w.note?`  ${w.note}`:'')+(l&&l.pw.length?'  ¡CRUZA LÍNEA ELÉCTRICA!':'')+(l&&l.th.hot.length?'  ¡ATRAVIESA '+l.th.hot.join(', ').toUpperCase()+'!':'')+(l&&l.th.en?'  ¡A '+Math.round(l.th.en.d)+' m DE '+l.th.en.name.toUpperCase()+'!':'')+'\n'});
+ p.wps.forEach((w,i)=>{const l=st.legs[i-1];t+=`${i+1}. ${w.name||'Punto '+(i+1)} [${gref(w)}]${w.alt?' alt '+w.alt:''}`+(l?`  RUMBO ${fB(l.b)}  ${fD(l.d)}  ${fT(l.t)}  (acum. ${fT(l.cum)})`:'  SALIDA')+(w.note?`  ${w.note}`:'')+(l&&l.pw.length?'  ¡CRUZA LÍNEA ELÉCTRICA!':'')+(l&&l.wt.length?'  CRUZA '+[...new Set(l.wt.map(x=>watName(x.k)))].join(' Y ').toUpperCase()+(l.wt.length>1?' ('+l.wt.length+')':''):'')+(l&&l.th.hot.length?'  ¡ATRAVIESA '+l.th.hot.join(', ').toUpperCase()+'!':'')+(l&&l.th.en?'  ¡A '+Math.round(l.th.en.d)+' m DE '+l.th.en.name.toUpperCase()+'!':'')+'\n'});
  return t+`\nTOTAL: ${fD(st.tot)} · ${fT(st.time)}`}
 async function copyText(t,msg){try{await navigator.clipboard.writeText(t);toast(msg)}catch{openSheet(`<h3>Copiar</h3><p>Selecciona el texto y cópialo.</p><textarea id="cpT" readonly>${esc(t)}</textarea><div class="btns" style="margin-top:12px"><button class="pri" data-close>Cerrar</button></div>`);$('#cpT').select()}}
 
@@ -458,6 +459,14 @@ async function flush(id){if(busy[id]){busy[id].again=true;return}busy[id]={};
 /* ---------- detalles: carreteras, edificios, líneas eléctricas ---------- */
 const ovc=$('#ovc'),octx=ovc.getContext('2d');let DT=null;
 function toM(n){return{x:n.x*img.W*mpp(),y:(1-n.y)*img.H*mpp()}}
+function watCross(a,b){if(!DT||!DT.wat)return[];const A=toM(a),B=toM(b),out=[];const bx0=Math.min(A.x,B.x),bx1=Math.max(A.x,B.x),by0=Math.min(A.y,B.y),by1=Math.max(A.y,B.y);
+ const L=Math.hypot(B.x-A.x,B.y-A.y)||1;for(const w of DT.wat){if(w.x1<bx0||w.x0>bx1||w.y1<by0||w.y0>by1)continue;const ts=[];const c=w.c;
+  for(let i=0;i+5<c.length;i+=6){const T=[{x:c[i],y:c[i+1]},{x:c[i+2],y:c[i+3]},{x:c[i+4],y:c[i+5]}];
+   if(inPoly(A,T))ts.push(0);for(let e=0;e<3;e++){const C=T[e],D=T[(e+1)%3],r={x:B.x-A.x,y:B.y-A.y},q={x:D.x-C.x,y:D.y-C.y},den=r.x*q.y-r.y*q.x;if(!den)continue;const t=((C.x-A.x)*q.y-(C.y-A.y)*q.x)/den,u=((C.x-A.x)*r.y-(C.y-A.y)*r.x)/den;if(t>=0&&t<=1&&u>=0&&u<=1)ts.push(t)}}
+  ts.sort((p,q)=>p-q);let last=-1;for(const t of ts){if(last<0||(t-last)*L>60)out.push({k:w.k,t,x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t});last=t}}
+ out.sort((p,q)=>p.t-q.t)
+ return out}
+const watName=k=>k===3?'lago':'río';
 function pwCross(a,b){if(!DT)return[];const A=toM(a),B=toM(b),out=[];
  for(const l of DT.pw)for(let i=2;i<l.length;i+=2){const C={x:l[i-2],y:l[i-1]},D={x:l[i],y:l[i+1]};
   const r={x:B.x-A.x,y:B.y-A.y},q={x:D.x-C.x,y:D.y-C.y},den=r.x*q.y-r.y*q.x;if(!den)continue;
@@ -469,7 +478,8 @@ fetch('detalles.json').then(r=>r.json()).then(j=>{const mk=()=>new Path2D();cons
  for(const[k,,c]of j.roads){const P=R[k]||R[3];P.moveTo(c[0],c[1]);for(let i=2;i<c.length;i+=2)P.lineTo(c[i],c[i+1])}
  for(const c of j.buildings){Bp.moveTo(c[0],c[1]);for(let i=2;i<c.length;i+=2)Bp.lineTo(c[i],c[i+1]);Bp.closePath()}
  for(const c of j.power){Pp.moveTo(c[0],c[1]);for(let i=0;i<c.length;i+=2){Pp.lineTo(c[i],c[i+1]);pyl.push(c[i],c[i+1])}}
- DT={R,Bp,Pp,Wf,Ws,pyl,pw:j.power,size:j.size};renderAll()}).catch(()=>{$('#dtB').hidden=true});
+ const wat=(j.water||[]).map(([k,c])=>{let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(let i=0;i<c.length;i+=2){x0=Math.min(x0,c[i]);x1=Math.max(x1,c[i]);y0=Math.min(y0,c[i+1]);y1=Math.max(y1,c[i+1])}return{k,c,x0,y0,x1,y1}});
+ DT={R,Bp,Pp,Wf,Ws,pyl,wat,pw:j.power,size:j.size};renderAll()}).catch(()=>{$('#dtB').hidden=true});
 function paintDetails(){const dpr=devicePixelRatio||1,cw=map.clientWidth,ch=map.clientHeight;
  if(ovc.width!==Math.round(cw*dpr)||ovc.height!==Math.round(ch*dpr)){ovc.width=Math.round(cw*dpr);ovc.height=Math.round(ch*dpr)}
  octx.setTransform(1,0,0,1,0,0);octx.clearRect(0,0,ovc.width,ovc.height);if(!DT||!S.ovl)return;
