@@ -1,0 +1,32 @@
+PLAN DE VUELO – Belleau Wood
+============================
+
+Qué hay en esta carpeta
+- index.html      la app (todo en un archivo)
+- sat/            mapa satélite en 16 trozos
+- topo/           mapa de relieve en 16 trozos
+- detalles.json   carreteras, edificios, agua y líneas eléctricas
+
+Cómo publicarla
+Es una web estática: no necesita base de datos ni PHP. Sube la carpeta
+entera, tal cual, a cualquier alojamiento de webs estáticas, por ejemplo:
+- Tu propio servidor (Apache, Nginx…): copia la carpeta dentro de la
+  carpeta pública (p. ej. /var/www/html/plan-de-vuelo/).
+- GitHub Pages, Netlify o Cloudflare Pages: sube la carpeta como sitio.
+Luego abre https://tu-dominio/plan-de-vuelo/
+
+Importante
+- No la abras con doble clic (file://): el navegador bloquea la carga de
+  detalles.json. Necesita servirse por http(s). Para probar en tu PC:
+  abre una terminal en esta carpeta y ejecuta:  python -m http.server 8000
+  y entra en http://localhost:8000
+- Fuera de Claude, cada persona guarda sus planes y referencias en SU
+  navegador (no se comparten entre dispositivos). Para pasarlos de uno a
+  otro: Planes > Exportar todo (descarga un .json) y, en el otro
+  dispositivo, Planes > Importar.
+- Si usas "Cargar otra imagen del mapa", también se queda solo en ese
+  navegador.
+
+Uso del mapa
+Las imágenes vienen del mod Belleau Wood y de capturas de terceros:
+compártelo solo con tu grupo/servidor, no lo publiques abierto.

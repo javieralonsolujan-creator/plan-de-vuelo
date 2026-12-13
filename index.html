@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Plan de vuelo</title>
+<meta name="claude:search" content="Planificador de rutas de vuelo en helicóptero sobre un mapa propio: cargas la imagen del mapa, haces zoom, colocas puntos de ruta y la app calcula rumbo, distancia y tiempo de cada tramo. Tiene regla de medición, cuadrícula, calibración de escala y varios planes guardados. Pensado para tablet o segunda pantalla, estilo carta aeronáutica con ruta magenta.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#15181b);--ink:light-dark(#17191b,#e8ebee);--mute:light-dark(#5d6368,#9aa3ab);
+--line:light-dark(#dfe2e5,#2c3237);--soft:light-dark(#f2f3f5,#1e2226);
+--rt:light-dark(#c8157a,#ff4fa8);--rt-ink:#fff;--ruler:light-dark(#007f9e,#35c6e6);--cal:light-dark(#d35400,#ff8a3d);
+--sea:#3a403d}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
+button,input,select,textarea{font:inherit;color:inherit}
+button{min-height:44px;padding:0 14px;border:1px solid var(--line);background:var(--bg);border-radius:8px;cursor:pointer;font-weight:600;white-space:nowrap}
+button:hover{background:var(--soft)}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--rt);outline-offset:1px}
+button.on{background:var(--rt);border-color:var(--rt);color:var(--rt-ink)}
+button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button.danger{color:#c62828}
+input,textarea{font-size:16px;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);width:100%}
+label{display:block;font-size:13px;color:var(--mute);font-weight:500}
+svg.i{width:20px;height:20px;vertical-align:-4px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.num{font-family:"Barlow Condensed",Barlow,sans-serif;font-variant-numeric:tabular-nums}
+
+#app{display:grid;grid-template-rows:auto minmax(0,1fr);height:100dvh}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid var(--line);background:var(--bg);z-index:3}
+header h1{font:700 22px/1 "Barlow Condensed",sans-serif;margin:0 6px 0 2px;letter-spacing:.2px}
+#planBtn{max-width:260px;overflow:hidden;text-overflow:ellipsis}
+.seg{display:flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+.seg button{border:0;border-radius:0;border-right:1px solid var(--line)}
+.seg button:last-child{border-right:0}
+.grow{flex:1}
+main{display:grid;grid-template-columns:minmax(0,1fr) 380px;min-height:0}
+main.noside{grid-template-columns:minmax(0,1fr) 0}
+main.noside aside{display:none}
+
+#map{position:relative;overflow:hidden;background:var(--sea);touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
+#map.add,#map.mark{cursor:crosshair}#map.ruler,#map.cal{cursor:crosshair}
+#layer{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}
+#tiles{position:absolute;left:0;top:0}#tiles img{position:absolute;display:block;pointer-events:none;max-width:none}
+#layer img{display:block;pointer-events:none;-webkit-user-drag:none}
+#blank{background:#eef0e6;background-image:linear-gradient(135deg,#e7eadc 25%,transparent 25%,transparent 50%,#e7eadc 50%,#e7eadc 75%,transparent 75%);background-size:64px 64px}
+#ovc{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#ov{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+#ov text{font-family:"Barlow Condensed",sans-serif;font-weight:700;paint-order:stroke;stroke-linejoin:round}
+.hud{position:absolute;z-index:2;pointer-events:none}
+#hint{left:10px;top:10px;right:70px;display:flex}
+#hint span{background:rgba(15,17,19,.82);color:#fff;padding:7px 12px;border-radius:8px;font-size:15px;max-width:100%}
+#hint span:empty{display:none}
+#zoom{right:10px;top:10px;display:flex;flex-direction:column;gap:6px;pointer-events:auto}
+#zoom button{width:46px;padding:0;background:rgba(255,255,255,.94);color:#17191b;border-color:#bbb;font-size:22px}
+#zoom button.on{background:var(--rt);color:#fff;border-color:var(--rt)}
+#north{position:absolute;right:16px;bottom:58px;width:36px;height:50px;pointer-events:none}
+#foot{left:10px;bottom:10px;right:10px;display:flex;justify-content:space-between;align-items:flex-end;gap:10px}
+#scale{background:rgba(255,255,255,.92);color:#17191b;border-radius:6px;padding:4px 8px 6px;font:600 14px "Barlow Condensed",sans-serif}
+#scale i{display:block;height:6px;border:2px solid #17191b;border-top:0;margin-top:2px}
+#coord{background:rgba(15,17,19,.82);color:#fff;border-radius:6px;padding:5px 10px;font:600 16px "Barlow Condensed",sans-serif}
+#coord:empty{display:none}
+
+aside{border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0;background:var(--bg)}
+#sideScroll{overflow:auto;flex:1;padding:14px 14px 20px}
+.row{display:flex;gap:8px;align-items:end}
+.row>*{flex:1}
+#tot{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px;margin:14px 0 10px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+#tot div{background:var(--bg);padding:8px 10px}
+#tot b{display:block;font:700 30px/1.05 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+#tot small{font-size:13px;color:var(--mute)}
+h2{font:700 17px "Barlow Condensed",sans-serif;margin:16px 0 6px;color:var(--mute);letter-spacing:.3px}
+#log{list-style:none;margin:0;padding:0}
+#log li{display:grid;grid-template-columns:34px minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:8px 6px;border-bottom:1px solid var(--line);cursor:pointer;border-radius:6px}
+#log li:hover{background:var(--soft)}
+#log li.sel{background:color-mix(in srgb,var(--rt) 14%,transparent)}
+.dot{width:30px;height:30px;border-radius:50%;border:3px solid var(--rt);display:grid;place-items:center;font:700 15px "Barlow Condensed",sans-serif}
+li.sel .dot{background:var(--rt);color:#fff}
+.nm{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sub{font-size:13px;color:var(--mute)}
+.brg{font:700 28px/1 "Barlow Condensed",sans-serif;text-align:right;color:var(--rt)}
+.cum{font:600 17px/1.1 "Barlow Condensed",sans-serif;text-align:right;min-width:52px}
+.empty{color:var(--mute);padding:16px 4px;font-size:15px}
+#ed{margin-top:12px;padding:12px;border:2px solid var(--rt);border-radius:10px;display:grid;gap:10px}
+#ed[hidden]{display:none}
+.btns{display:flex;flex-wrap:wrap;gap:6px}
+.btns button{flex:1 1 auto}
+#sync{font-size:13px;color:var(--mute);padding:8px 14px;border-top:1px solid var(--line)}
+
+#sheet{position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center;z-index:10;padding:12px}
+#sheet[hidden]{display:none}
+#card{background:var(--bg);border-radius:14px;width:min(560px,100%);max-height:calc(100dvh - 24px);overflow:auto;padding:18px;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+#card h3{font:700 26px/1.1 "Barlow Condensed",sans-serif;margin:0 0 12px}
+#card p{margin:6px 0 12px;color:var(--mute);font-size:15px}
+#card .f{margin-bottom:12px}
+.pl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.pl.cur .nm{color:var(--rt)}
+textarea{min-height:180px;font:13px/1.4 ui-monospace,monospace}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#17191b;color:#fff;padding:10px 16px;border-radius:10px;z-index:20;font-size:15px;max-width:90vw}
+#toast:empty{display:none}
+
+@media(max-width:820px){
+ main{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,44dvh)}
+ main.noside{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) 0}
+ aside{border-left:0;border-top:1px solid var(--line)}
+ header h1{display:none}
+ #tot b{font-size:24px}
+}
+@media(max-width:520px){.lbl{display:none}#planBtn{max-width:140px}}
+</style>
+</head>
+<body>
+<div id="app">
+<header>
+ <h1>Plan de vuelo</h1>
+ <button id="planBtn" title="Planes guardados">Plan</button>
+ <div class="seg" role="group" aria-label="Herramienta">
+  <button data-tool="pan" title="Mover el mapa y arrastrar puntos (1)"><svg class="i" viewBox="0 0 24 24"><path d="M12 2v20M2 12h20M12 2l-3 3M12 2l3 3M12 22l-3-3M12 22l3-3M2 12l3-3M2 12l3 3M22 12l-3-3M22 12l-3 3"/></svg> <span class="lbl">Mover</span></button>
+  <button data-tool="add" title="Añadir puntos de ruta (2)"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="10" r="3"/><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/></svg> <span class="lbl">Añadir</span></button>
+  <button data-tool="mark" title="Añadir referencias visuales: molinos, iglesias, vías de tren… (4)"><svg class="i" viewBox="0 0 24 24"><path d="M5 21V4M5 4h12l-3 4 3 4H5"/></svg> <span class="lbl">Referencia</span></button><button data-tool="ruler" title="Medir sin cambiar el plan (4)"><svg class="i" viewBox="0 0 24 24"><path d="M3 17L17 3l4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/></svg> <span class="lbl">Regla</span></button>
+ </div>
+ <button id="undoBtn" title="Deshacer (Ctrl+Z)"><svg class="i" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg> <span class="lbl">Deshacer</span></button>
+ <span class="grow"></span>
+ <button id="mapBtn" title="Mapa, escala y cuadrícula"><svg class="i" viewBox="0 0 24 24"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg> <span class="lbl">Mapa</span></button>
+ <button id="fsBtn" title="Pantalla completa"><svg class="i" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+ <button id="sideBtn" title="Mostrar u ocultar el panel"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/></svg></button>
+</header>
+<main id="main">
+ <div id="map" class="add">
+  <div id="layer"><div id="blank"></div><img id="img" alt="" hidden><div id="tiles" hidden></div></div>
+  <canvas id="ovc"></canvas><svg id="ov"></svg>
+  <div class="hud" id="hint"><span id="hintT"></span><button id="lineDone" hidden style="pointer-events:auto;margin-left:8px;background:#1d5fbf;color:#fff;border-color:#1d5fbf">Terminar</button></div>
+  <div class="hud" id="zoom"><button id="zin" aria-label="Acercar">+</button><button id="zout" aria-label="Alejar">−</button><button id="lyB" aria-label="Cambiar capa del mapa" style="font-size:14px;width:auto;padding:0 8px">Satélite</button><button id="dtB" aria-label="Mostrar u ocultar carreteras, edificios y líneas eléctricas" style="font-size:14px;width:auto;padding:0 8px">Detalles</button><button id="zfit" aria-label="Ver todo el mapa" style="font-size:15px">Todo</button><button id="zrt" aria-label="Encuadrar la ruta" style="font-size:15px">Ruta</button></div>
+  <svg id="north" viewBox="0 0 36 50"><path d="M18 2l10 30-10-7-10 7z" fill="#fff" stroke="#17191b" stroke-width="2"/><path d="M18 2l10 30-10-7z" fill="#17191b"/><text x="18" y="48" text-anchor="middle" font-family="Barlow Condensed" font-weight="700" font-size="16" fill="#fff" stroke="#17191b" stroke-width="3" paint-order="stroke">N</text></svg>
+  <div class="hud" id="foot"><div id="scale"><span id="scaleT"></span><i id="scaleB"></i></div><div id="coord"></div></div>
+ </div>
+ <aside>
+  <div id="sideScroll">
+   <div class="row">
+    <div style="flex:2"><label for="pName">Nombre del plan</label><input id="pName" autocomplete="off"></div>
+    <div><label for="pSpd">Velocidad (<span id="spdU">km/h</span>)</label><input id="pSpd" class="num" type="number" inputmode="decimal" min="1"></div>
+   </div>
+   <div id="tot">
+    <div><small>Distancia</small><b id="tD">0</b></div>
+    <div><small>Tiempo</small><b id="tT">0:00</b></div>
+    <div><small>Tramos</small><b id="tL">0</b></div>
+   </div>
+   <div id="ed" hidden>
+    <div class="row">
+     <div style="flex:2"><label for="wName">Nombre del punto</label><input id="wName" autocomplete="off"></div>
+     <div><label for="wAlt">Altitud</label><input id="wAlt" autocomplete="off" placeholder="p. ej. 300 m"></div>
+    </div>
+    <div><label for="wNote">Nota</label><input id="wNote" autocomplete="off" placeholder="LZ, repostaje, punto de control…"></div>
+    <div class="sub" id="wInfo"></div>
+    <div class="btns"><button id="wUp">Subir</button><button id="wDown">Bajar</button><button id="wCenter">Centrar</button><button id="wDel" class="danger">Eliminar</button></div>
+   </div>
+   <h2>Hoja de navegación</h2>
+   <ol id="log"></ol>
+   <h2>Ruta</h2>
+   <div class="btns"><button id="copyBtn">Copiar resumen</button><button id="revBtn">Invertir</button><button id="clrBtn" class="danger">Borrar puntos</button></div>
+  </div>
+  <div id="sync">Guardado en este dispositivo</div>
+ </aside>
+</main>
+</div>
+<div id="sheet" hidden><div id="card" role="dialog" aria-modal="true"></div></div>
+<div id="toast" role="status"></div>
+<input type="file" id="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const mkid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const clone=o=>JSON.parse(JSON.stringify(o));
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+const cap=n=>{try{return window.claude&&claude.use?claude.use(n).catch(()=>null):Promise.resolve(null)}catch{return Promise.resolve(null)}};
+
+/* ---------- estado ---------- */
+const DEF={kind:'settings',mapW:12000,decl:0,grid:1000,showGrid:true,ovl:true,marks:[],spdUnit:'kmh',distUnit:'km',mapAsset:null,mapLocal:false,mapName:'',layer:'sat',updated:0};
+let S=Object.assign({},DEF,LS.get('fp.settings',{}));
+let plans=LS.get('fp.plans',{});
+let cur=LS.get('fp.cur',null);
+let tool='add',sel=-1,ruler=[],calPts=null,hover=null;
+let img={W:2048,H:2048};
+const V={s:1,tx:0,ty:0};
+const undos={};
+const tilesEl=$('#tiles'),map=$('#map'),layer=$('#layer'),ov=$('#ov'),imgEl=$('#img'),blank=$('#blank');
+
+function newPlan(name){const p={kind:'plan',id:mkid(),name:name||('Plan '+(Object.keys(plans).length+1)),wps:[],speed:160,created:Date.now(),updated:Date.now(),synced:false,draft:true,f12032:1};plans[p.id]=p;return p}
+function P(){if(!plans[cur]){const l=list();cur=l.length?l[0].id:newPlan('Plan 1').id}return plans[cur]}
+const list=()=>Object.values(plans).sort((a,b)=>(b.updated||0)-(a.updated||0));
+function saveLocal(){const o={};for(const k in plans)if(!plans[k].draft)o[k]=plans[k];LS.set('fp.plans',o);LS.set('fp.cur',cur)}
+function touch(){const p=P();p.updated=Date.now();p.draft=false;saveLocal();push(p.id)}
+function snap(){const p=P();(undos[p.id]=undos[p.id]||[]).push(JSON.stringify(p.wps));if(undos[p.id].length>60)undos[p.id].shift()}
+function saveSettings(){S.updated=Date.now();LS.set('fp.settings',S);push('settings')}
+
+/* ---------- cálculos ---------- */
+const mpp=()=>worldM()/img.W;
+function leg(a,b){const dx=(b.x-a.x)*img.W*mpp(),dy=(b.y-a.y)*img.H*mpp();return{d:Math.hypot(dx,dy),b:((Math.atan2(dx,-dy)*180/Math.PI)-(+S.decl||0)+720)%360}}
+const fD=m=>S.distUnit==='nm'?(m/1852).toFixed(m<18520?2:1)+' NM':m<1000?Math.round(m)+' m':(m/1000).toFixed(m<10000?2:1)+' km';
+const fB=b=>String(Math.round(b)%360).padStart(3,'0')+'°';
+function fT(s){s=Math.round(s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return h?h+':'+String(m).padStart(2,'0')+':'+String(x).padStart(2,'0'):m+':'+String(x).padStart(2,'0')}
+const spdMs=()=>Math.max(1,+P().speed||160)/3.6;
+function gref(n){const gx=n.x*img.W*mpp(),gy=(1-n.y)*img.H*mpp(),f=v=>String(Math.max(0,Math.floor(v/100))).padStart(3,'0');return f(gx)+' '+f(gy)}
+const xz=n=>'X '+Math.round(n.x*img.W*mpp())+' · Z '+Math.round((1-n.y)*img.H*mpp());
+function stats(){const w=P().wps;let tot=0;const legs=[];for(let i=1;i<w.length;i++){const l=leg(w[i-1],w[i]);tot+=l.d;legs.push({...l,pw:pwCross(w[i-1],w[i]),t:l.d/spdMs(),cum:tot/spdMs(),cd:tot})}return{legs,tot,time:tot/spdMs()}}
+
+/* ---------- vista ---------- */
+const toS=n=>({x:n.x*img.W*V.s+V.tx,y:n.y*img.H*V.s+V.ty});
+const toN=(x,y)=>({x:(x-V.tx)/V.s/img.W,y:(y-V.ty)/V.s/img.H});
+function fitS(){return Math.min(map.clientWidth/img.W,map.clientHeight/img.H)}
+function fit(){const s=fitS()*.96;V.s=s;V.tx=(map.clientWidth-img.W*s)/2;V.ty=(map.clientHeight-img.H*s)/2;draw()}
+function zoomAt(x,y,f){const ns=Math.min(Math.max(V.s*f,fitS()*.4),12);V.tx=x-(x-V.tx)*ns/V.s;V.ty=y-(y-V.ty)/V.s*ns;V.s=ns;draw()}
+function centerOn(pts){if(!pts.length)return fit();let x0=1,y0=1,x1=0,y1=0;for(const p of pts){x0=Math.min(x0,p.x);y0=Math.min(y0,p.y);x1=Math.max(x1,p.x);y1=Math.max(y1,p.y)}
+ const cw=map.clientWidth,ch=map.clientHeight,w=Math.max((x1-x0)*img.W,1),h=Math.max((y1-y0)*img.H,1);
+ let s=Math.min(cw*.75/w,ch*.75/h);if(pts.length===1)s=Math.max(V.s,fitS()*3);s=Math.min(Math.max(s,fitS()*.4),12);
+ V.s=s;V.tx=cw/2-(x0+x1)/2*img.W*s;V.ty=ch/2-(y0+y1)/2*img.H*s;draw()}
+
+let raf=0;function draw(){if(!raf)raf=requestAnimationFrame(paint)}
+function paint(){raf=0;layer.style.transform=`translate(${V.tx}px,${V.ty}px) scale(${V.s})`;
+ const cw=map.clientWidth,ch=map.clientHeight;let h='';
+ const T=(x,y,t,c,sz,a='middle',st='#fff')=>`<text x="${x}" y="${y}" fill="${c}" stroke="${st}" stroke-width="4" font-size="${sz}" text-anchor="${a}">${esc(t)}</text>`;
+ /* cuadrícula */
+ if(S.showGrid||!img.src){const g=S.grid/mpp();let k=1;while(g*k*V.s<16)k*=2;const st=g*k,ss=st*V.s,lab=ss>=30;
+  const wx0=Math.max(0,-V.tx/V.s),wx1=Math.min(img.W,(cw-V.tx)/V.s),wy0=Math.max(0,-V.ty/V.s),wy1=Math.min(img.H,(ch-V.ty)/V.s);
+  let d='',lt='';const pad=v=>String(Math.round(v*mpp()/100)).padStart(3,'0');
+  for(let wx=Math.ceil(wx0/st)*st;wx<=wx1;wx+=st){const x=wx*V.s+V.tx;d+=`M${x.toFixed(1)} ${Math.max(0,V.ty)}V${Math.min(ch,img.H*V.s+V.ty)}`;if(lab)lt+=T(x+4,Math.max(0,V.ty)+18,pad(wx),'#fff',15,'start','rgba(15,17,19,.85)')}
+  for(let n=Math.ceil((img.H-wy1)/st);img.H-n*st>=wy0;n++){const wy=img.H-n*st,y=wy*V.s+V.ty;d+=`M${Math.max(0,V.tx)} ${y.toFixed(1)}H${Math.min(cw,img.W*V.s+V.tx)}`;if(lab)lt+=T(Math.max(0,V.tx)+4,y-4,pad(n*st),'#fff',15,'start','rgba(15,17,19,.85)')}
+  h+=`<path d="${d}" stroke="rgba(0,0,0,.45)" stroke-width="3" fill="none"/><path d="${d}" stroke="rgba(255,255,255,.7)" stroke-width="1.2" fill="none"/>`+lt}
+ h+=drawPlaces(T)+drawMarks(T);
+ /* ruta */
+ const p=P(),w=p.wps.map(toS),rt=getComputedStyle(document.documentElement).getPropertyValue('--rt').trim()||'#c8157a';
+ const RT=document.documentElement.dataset.theme==='dark'||matchMedia('(prefers-color-scheme: dark)').matches&&document.documentElement.dataset.theme!=='light'?'#ff4fa8':'#c8157a';
+ if(w.length>1){const pts=w.map(q=>q.x.toFixed(1)+','+q.y.toFixed(1)).join(' ');
+  h+=`<polyline points="${pts}" fill="none" stroke="#fff" stroke-width="8" stroke-linejoin="round" stroke-opacity=".85"/><polyline points="${pts}" fill="none" stroke="${RT}" stroke-width="4" stroke-linejoin="round"/>`;
+  const L=stats().legs;
+  for(let i=1;i<w.length;i++){const a=w[i-1],b=w[i],len=Math.hypot(b.x-a.x,b.y-a.y);if(len<50)continue;
+   const ang=Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI,mx=a.x+(b.x-a.x)*.5,my=a.y+(b.y-a.y)*.5;
+   h+=`<path d="M-9 -7L5 0L-9 7z" fill="${RT}" stroke="#fff" stroke-width="2" transform="translate(${(a.x+(b.x-a.x)*.32).toFixed(1)} ${(a.y+(b.y-a.y)*.32).toFixed(1)}) rotate(${ang.toFixed(1)})"/>`;
+   if(len>90){let ra=ang;if(ra>90)ra-=180;if(ra<-90)ra+=180;
+    h+=`<g transform="translate(${mx.toFixed(1)} ${my.toFixed(1)}) rotate(${ra.toFixed(1)})">${T(0,-9,fB(L[i-1].b)+'  '+fD(L[i-1].d)+'  '+fT(L[i-1].t),RT,17)}</g>`}}}
+ w.forEach((q,i)=>{const s=i===sel,r=s?15:12;
+  h+=`<circle cx="${q.x.toFixed(1)}" cy="${q.y.toFixed(1)}" r="${r}" fill="${s?RT:'#fff'}" stroke="${s?'#fff':RT}" stroke-width="3.5"/>`+T(q.x,q.y+5.5,i+1,s?'#fff':'#17191b',16,'middle','none')
+  +T(q.x+r+5,q.y-r+2,p.wps[i].name||'',RT,17,'start')});
+ /* regla */
+ const RU='#00a3c4';
+ if(ruler.length){const a=toS(ruler[0]);h+=`<circle cx="${a.x}" cy="${a.y}" r="7" fill="${RU}" stroke="#fff" stroke-width="2"/>`;
+  if(ruler[1]){const b=toS(ruler[1]),l=leg(ruler[0],ruler[1]);
+   h+=`<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="#fff" stroke-width="6"/><line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="${RU}" stroke-width="3" stroke-dasharray="10 6"/><circle cx="${b.x}" cy="${b.y}" r="7" fill="${RU}" stroke="#fff" stroke-width="2"/>`
+   +T((a.x+b.x)/2,(a.y+b.y)/2-12,fB(l.b)+'  '+fD(l.d)+'  '+fT(l.d/spdMs()),'#00708a',19)}}
+ /* calibración */
+ if(calPts&&calPts.length){const a=toS(calPts[0]);h+=`<circle cx="${a.x}" cy="${a.y}" r="8" fill="#ff8a3d" stroke="#fff" stroke-width="2"/>`;if(calPts[1]){const b=toS(calPts[1]);h+=`<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="#ff8a3d" stroke-width="3"/><circle cx="${b.x}" cy="${b.y}" r="8" fill="#ff8a3d" stroke="#fff" stroke-width="2"/>`}}
+ for(const l of stats().legs)for(const c of l.pw){const q=toS(c);h+=`<circle cx="${q.x.toFixed(1)}" cy="${q.y.toFixed(1)}" r="11" fill="#e01f1f" stroke="#fff" stroke-width="3"/>`+T(q.x,q.y+5,'!','#fff',17,'middle','none')}
+ ov.innerHTML=h;paintDetails();$('#dtB').classList.toggle('on',!!S.ovl);
+ /* barra de escala */
+ const target=110/V.s*mpp(),e=Math.pow(10,Math.floor(Math.log10(target)));let nice=e;for(const m of[1,2,5,10])if(m*e<=target)nice=m*e;
+ $('#scaleB').style.width=(nice/mpp()*V.s).toFixed(0)+'px';$('#scaleT').textContent=nice>=1000?(nice/1000)+' km':nice+' m';
+}
+
+/* ---------- panel ---------- */
+function renderHead(){const p=P();$('#planBtn').textContent=p.name||'Plan';if(document.activeElement!==$('#pName'))$('#pName').value=p.name;
+ if(document.activeElement!==$('#pSpd'))$('#pSpd').value=S.spdUnit==='kt'?Math.round(p.speed/1.852):Math.round(p.speed);$('#spdU').textContent=S.spdUnit==='kt'?'kt':'km/h'}
+function renderLog(){const p=P(),st=stats();
+ $('#tD').textContent=fD(st.tot);$('#tT').textContent=fT(st.time);$('#tL').textContent=st.legs.length;
+ $('#log').innerHTML=p.wps.length?p.wps.map((w,i)=>{const l=st.legs[i-1];return `<li data-i="${i}" class="${i===sel?'sel':''}"><span class="dot">${i+1}</span><div><div class="nm">${esc(w.name||'Punto '+(i+1))}</div><div class="sub num">${gref(w)}${w.alt?' · '+esc(w.alt):''}${l?' · '+fD(l.d)+' · '+fT(l.t):' · salida'}${w.note?' · '+esc(w.note):''}${l&&l.pw.length?'<b style="color:#e01f1f"> · cruza línea eléctrica'+(l.pw.length>1?' ×'+l.pw.length:'')+'</b>':''}</div></div><div class="brg">${l?fB(l.b):''}</div><div class="cum">${l?fT(l.cum):'0:00'}</div></li>`}).join('')
+ :'<li class="empty" style="display:block;cursor:default">Elige <b>Añadir</b> y toca el mapa para colocar el primer punto. Cada toque añade un punto después del seleccionado.</li>';
+ renderEd()}
+let edFor=null;
+function renderEd(){const p=P(),w=p.wps[sel];$('#ed').hidden=!w;if(!w){edFor=null;return}
+ if(edFor!==w){edFor=w;$('#wName').value=w.name||'';$('#wAlt').value=w.alt||'';$('#wNote').value=w.note||''}
+ const st=stats(),l=st.legs[sel-1],n=st.legs[sel];
+ $('#wInfo').textContent=`Punto ${sel+1} · cuadrícula ${gref(w)} · ${xz(w)} m`+(l?` · llegas con rumbo ${fB(l.b)}`:'')+(n?` · sales con rumbo ${fB(n.b)}`:'');}
+function renderAll(){renderHead();renderLog();draw();hint()}
+function hint(){const t={pan:'',add:'Toca el mapa para añadir puntos. Arrastra un punto para moverlo.',ruler:ruler.length===1?'Toca el segundo punto':'Regla: toca dos puntos para medir rumbo y distancia',mark:lineDraw?'Toca el mapa para seguir la línea. Pulsa Terminar al acabar.':'Toca el mapa para añadir una referencia, o toca una existente para editarla.'}[tool];$('#lineDone').hidden=!lineDraw;
+ $('#hintT').textContent=calPts?(calPts.length<1?'Calibrar: toca el primer punto de referencia':'Calibrar: toca el segundo punto'):t;
+ document.querySelectorAll('[data-tool]').forEach(b=>b.classList.toggle('on',b.dataset.tool===tool&&!calPts));map.className=calPts?'cal':tool}
+function select(i,center){sel=i;renderLog();draw();if(center&&P().wps[i])centerOn([P().wps[i]])}
+
+/* ---------- edición ---------- */
+function addWp(n){snap();const p=P(),i=sel>=0&&sel<p.wps.length?sel+1:p.wps.length;p.wps.splice(i,0,{x:n.x,y:n.y,name:'',alt:'',note:''});sel=i;touch();renderAll()}
+function delWp(i){const p=P();if(!p.wps[i])return;snap();p.wps.splice(i,1);sel=Math.min(i,p.wps.length-1);if(!p.wps.length)sel=-1;touch();renderAll()}
+function moveWp(i,d){const p=P(),j=i+d;if(!p.wps[j])return;snap();[p.wps[i],p.wps[j]]=[p.wps[j],p.wps[i]];sel=j;touch();renderAll()}
+function doUndo(){const p=P(),u=undos[p.id];if(!u||!u.length)return toast('Nada que deshacer');p.wps=JSON.parse(u.pop());sel=Math.min(sel,p.wps.length-1);touch();renderAll()}
+
+/* ---------- gestos ---------- */
+const ptrs=new Map();let G=null;
+const rel=e=>{const r=map.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}};
+function hit(x,y){const w=P().wps;let best=-1,bd=26;w.forEach((n,i)=>{const s=toS(n),d=Math.hypot(s.x-x,s.y-y);if(d<bd){bd=d;best=i}});return best}
+map.addEventListener('pointerdown',e=>{if(e.target.closest('#zoom,#lineDone'))return;map.setPointerCapture(e.pointerId);const q=rel(e);ptrs.set(e.pointerId,q);
+ if(ptrs.size===1){const hi=calPts||tool==='ruler'||tool==='mark'?-1:hit(q.x,q.y);G={t:hi>=0?'drag':'pan',i:hi,sx:q.x,sy:q.y,tx:V.tx,ty:V.ty,moved:false,snapped:false}}
+ else if(ptrs.size===2){const[a,b]=[...ptrs.values()];G={t:'pinch',d:Math.hypot(a.x-b.x,a.y-b.y),mx:(a.x+b.x)/2,my:(a.y+b.y)/2,s:V.s,tx:V.tx,ty:V.ty,moved:true}}});
+map.addEventListener('pointermove',e=>{const q=rel(e);if(e.pointerType==='mouse'){hover=toN(q.x,q.y);showCoord(hover)}
+ if(!ptrs.has(e.pointerId)||!G)return;ptrs.set(e.pointerId,q);
+ if(G.t==='pinch'&&ptrs.size>=2){const[a,b]=[...ptrs.values()],d=Math.hypot(a.x-b.x,a.y-b.y),mx=(a.x+b.x)/2,my=(a.y+b.y)/2;
+  const ns=Math.min(Math.max(G.s*d/G.d,fitS()*.4),12),wx=(G.mx-G.tx)/G.s,wy=(G.my-G.ty)/G.s;V.s=ns;V.tx=mx-wx*ns;V.ty=my-wy*ns;draw();return}
+ const dx=q.x-G.sx,dy=q.y-G.sy;if(!G.moved&&Math.hypot(dx,dy)>6)G.moved=true;if(!G.moved)return;
+ if(G.t==='drag'){if(!G.snapped){snap();G.snapped=true;sel=G.i}const n=toN(q.x,q.y),w=P().wps[G.i];w.x=Math.min(1,Math.max(0,n.x));w.y=Math.min(1,Math.max(0,n.y));showCoord(w);draw();renderLogSoon()}
+ else if(G.t==='pan'){V.tx=G.tx+dx;V.ty=G.ty+dy;draw()}});
+let rls=0;function renderLogSoon(){clearTimeout(rls);rls=setTimeout(renderLog,60)}
+function up(e){if(!ptrs.has(e.pointerId))return;const q=rel(e);ptrs.delete(e.pointerId);
+ if(G&&G.t==='pinch'){if(ptrs.size===1){const r=[...ptrs.values()][0];G={t:'pan',sx:r.x,sy:r.y,tx:V.tx,ty:V.ty,moved:true}}else if(!ptrs.size)G=null;return}
+ if(!G||ptrs.size)return;const g=G;G=null;if(e.type==='pointercancel')return;
+ if(g.t==='drag'&&g.moved){touch();renderLog();return}
+ if(g.moved)return;
+ const n=toN(q.x,q.y);if(n.x<0||n.y<0||n.x>1||n.y>1)return;showCoord(n);
+ if(calPts){calPts.push(n);draw();hint();if(calPts.length===2)calDialog();return}
+ if(tool==='ruler'){ruler=ruler.length>=2?[n]:[...ruler,n];draw();hint();return}
+ if(tool==='mark')return markTap(n,q.x,q.y);
+ const hi=hit(q.x,q.y);if(hi>=0)return select(hi);
+ if(tool==='add')addWp(n);else select(-1)}
+map.addEventListener('pointerup',up);map.addEventListener('pointercancel',up);
+map.addEventListener('wheel',e=>{e.preventDefault();const q=rel(e);zoomAt(q.x,q.y,Math.exp(-e.deltaY*(e.deltaMode?0.05:0.0018)))},{passive:false});
+map.addEventListener('pointerleave',()=>{if(sel<0)$('#coord').textContent=''});
+document.addEventListener('gesturestart',e=>e.preventDefault());
+function showCoord(n){if(!n||n.x<0||n.y<0||n.x>1||n.y>1)return;$('#coord').textContent='Cuadrícula '+gref(n)+'  ·  '+xz(n)}
+$('#zin').onclick=()=>zoomAt(map.clientWidth/2,map.clientHeight/2,1.6);
+$('#zout').onclick=()=>zoomAt(map.clientWidth/2,map.clientHeight/2,1/1.6);
+$('#zfit').onclick=fit;$('#zrt').onclick=()=>centerOn(P().wps);
+let lastSz=null;new ResizeObserver(()=>{const w=map.clientWidth,h=map.clientHeight;if(lastSz){V.tx+=(w-lastSz[0])/2;V.ty+=(h-lastSz[1])/2}lastSz=[w,h];draw()}).observe(map);
+
+/* ---------- controles ---------- */
+document.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>{tool=b.dataset.tool;lineDraw=null;calPts=null;if(tool!=='ruler')ruler=[];hint();draw()});
+$('#undoBtn').onclick=doUndo;
+$('#sideBtn').onclick=()=>{$('#main').classList.toggle('noside');setTimeout(draw,30)};
+$('#fsBtn').onclick=()=>{try{const d=document;if(d.fullscreenElement)d.exitFullscreen();else(d.documentElement.requestFullscreen||d.documentElement.webkitRequestFullscreen).call(d.documentElement).catch?.(()=>toast('Pantalla completa no disponible aquí'))}catch{toast('Pantalla completa no disponible aquí')}};
+$('#pName').oninput=e=>{P().name=e.target.value;$('#planBtn').textContent=e.target.value||'Plan';touch()};
+$('#pSpd').oninput=e=>{const v=parseFloat(e.target.value);if(!(v>0))return;P().speed=S.spdUnit==='kt'?v*1.852:v;touch();renderLog();draw()};
+const wf=(k)=>e=>{const w=P().wps[sel];if(!w)return;w[k]=e.target.value;touch();renderLogSoon();draw()};
+$('#wName').oninput=wf('name');$('#wAlt').oninput=wf('alt');$('#wNote').oninput=wf('note');
+$('#wUp').onclick=()=>moveWp(sel,-1);$('#wDown').onclick=()=>moveWp(sel,1);$('#wDel').onclick=()=>delWp(sel);$('#wCenter').onclick=()=>select(sel,true);
+$('#log').onclick=e=>{const li=e.target.closest('li[data-i]');if(li)select(+li.dataset.i,true)};
+$('#revBtn').onclick=()=>{const p=P();if(p.wps.length<2)return;snap();p.wps.reverse();sel=-1;touch();renderAll();toast('Ruta invertida')};
+$('#clrBtn').onclick=()=>{const p=P();if(!p.wps.length)return;confirmBox('¿Borrar todos los puntos de “'+p.name+'”?','Puedes recuperarlos con Deshacer.','Borrar puntos',()=>{snap();p.wps=[];sel=-1;touch();renderAll()})};
+$('#copyBtn').onclick=()=>copyText(summary(),'Resumen copiado');
+document.addEventListener('keydown',e=>{if(e.target.matches('input,textarea'))return;
+ if((e.ctrlKey||e.metaKey)&&e.key==='z'){e.preventDefault();doUndo()}
+ else if(e.key==='Delete'||e.key==='Backspace'){if(sel>=0)delWp(sel)}
+ else if(e.key==='Escape'){if(!$('#sheet').hidden)closeSheet();else{calPts=null;ruler=[];select(-1);hint()}}
+ else if(e.key==='1'||e.key==='2'||e.key==='3'||e.key==='4'){tool=['pan','add','mark','ruler'][e.key-1];lineDraw=null;calPts=null;ruler=[];hint();draw()}
+ else if(e.key==='+')$('#zin').click();else if(e.key==='-')$('#zout').click()});
+
+function summary(){const p=P(),st=stats();let t=`PLAN DE VUELO: ${p.name}\nVelocidad: ${S.spdUnit==='kt'?Math.round(p.speed/1.852)+' kt':Math.round(p.speed)+' km/h'}\n\n`;
+ p.wps.forEach((w,i)=>{const l=st.legs[i-1];t+=`${i+1}. ${w.name||'Punto '+(i+1)} [${gref(w)}]${w.alt?' alt '+w.alt:''}`+(l?`  RUMBO ${fB(l.b)}  ${fD(l.d)}  ${fT(l.t)}  (acum. ${fT(l.cum)})`:'  SALIDA')+(w.note?`  ${w.note}`:'')+(l&&l.pw.length?'  ¡CRUZA LÍNEA ELÉCTRICA!':'')+'\n'});
+ return t+`\nTOTAL: ${fD(st.tot)} · ${fT(st.time)}`}
+async function copyText(t,msg){try{await navigator.clipboard.writeText(t);toast(msg)}catch{openSheet(`<h3>Copiar</h3><p>Selecciona el texto y cópialo.</p><textarea id="cpT" readonly>${esc(t)}</textarea><div class="btns" style="margin-top:12px"><button class="pri" data-close>Cerrar</button></div>`);$('#cpT').select()}}
+
+/* ---------- hojas ---------- */
+function openSheet(html){$('#card').innerHTML=html;$('#sheet').hidden=false;$('#card').querySelectorAll('[data-close]').forEach(b=>b.onclick=closeSheet)}
+function closeSheet(){$('#sheet').hidden=true}
+$('#sheet').onclick=e=>{if(e.target.id==='sheet')closeSheet()};
+function confirmBox(title,txt,ok,fn){openSheet(`<h3>${esc(title)}</h3><p>${esc(txt)}</p><div class="btns"><button data-close>Cancelar</button><button class="pri" id="okB">${esc(ok)}</button></div>`);$('#okB').onclick=()=>{closeSheet();fn()}}
+let tt=0;function toast(m){$('#toast').textContent=m;clearTimeout(tt);tt=setTimeout(()=>$('#toast').textContent='',2600)}
+
+$('#planBtn').onclick=plansSheet;
+function plansSheet(){const L=list().filter(p=>!p.draft||p.id===cur);
+ openSheet(`<h3>Planes de vuelo</h3><div>${L.map(p=>{const n=p.wps.length;let d=0;for(let i=1;i<n;i++)d+=leg(p.wps[i-1],p.wps[i]).d;
+  return `<div class="pl ${p.id===cur?'cur':''}"><div><div class="nm">${esc(p.name||'Sin nombre')}</div><div class="sub">${n} puntos · ${fD(d)} · ${new Date(p.updated).toLocaleDateString('es-ES',{day:'numeric',month:'short'})}</div></div><div class="btns"><button data-open="${esc(p.id)}">Abrir</button><button data-dup="${esc(p.id)}">Duplicar</button><button class="danger" data-del="${esc(p.id)}" aria-label="Eliminar">Eliminar</button></div></div>`}).join('')}</div>
+  <div class="btns" style="margin-top:14px"><button class="pri" id="npB">Nuevo plan</button><button id="expB">Exportar todo</button><button id="impB">Importar</button><button data-close>Cerrar</button></div>`);
+ $('#card').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.open){openPlan(b.dataset.open);closeSheet()}
+  else if(b.dataset.dup){const s=plans[b.dataset.dup],p=newPlan(s.name+' (copia)');p.wps=clone(s.wps);p.speed=s.speed;cur=p.id;sel=-1;touch();renderAll();closeSheet();toast('Plan duplicado')}
+  else if(b.dataset.del){const p=plans[b.dataset.del];confirmBox('¿Eliminar “'+(p.name||'plan')+'”?','Se borrará en todos tus dispositivos.','Eliminar',()=>{delete plans[p.id];if(cur===p.id){cur=null;sel=-1}saveLocal();push(p.id);renderAll();plansSheet()})}
+  else if(b.id==='npB'){const p=newPlan();cur=p.id;sel=-1;tool='add';saveLocal();renderAll();closeSheet();setTimeout(()=>{$('#pName').focus();$('#pName').select()},50)}
+  else if(b.id==='expB'){const txt=JSON.stringify({app:'plan-de-vuelo',v:2,plans:list().filter(p=>!p.draft).map(({synced,draft,...p})=>p),marks:marks()});
+   if(!window.claude){try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'application/json'}));a.download='planes-de-vuelo-'+new Date().toLocaleDateString('sv')+'.json';document.body.appendChild(a);a.click();a.remove();toast('Archivo descargado');return}catch{}}
+   copyText(txt,'Planes copiados como texto')}
+  else if(b.id==='impB')importSheet()}}
+function openPlan(id){cur=id;sel=-1;ruler=[];saveLocal();renderAll();if(P().wps.length)centerOn(P().wps)}
+function importSheet(){openSheet(`<h3>Importar planes</h3><p>Elige el archivo que descargaste con “Exportar todo”, o pega aquí su texto.</p><div class="f"><input type="file" id="impF" accept=".json,application/json,text/plain"></div><textarea id="impT"></textarea><div class="btns" style="margin-top:12px"><button data-close>Cancelar</button><button class="pri" id="impOk">Importar</button></div>`);
+ $('#impF').onchange=async e=>{const f=e.target.files[0];if(f)$('#impT').value=await f.text()};
+ $('#impOk').onclick=()=>{try{const o=JSON.parse($('#impT').value);let k=0;if(Array.isArray(o.marks)){for(const m of o.marks){if(!m||!MK[m.t])continue;const c={id:mkid(),t:m.t,name:String(m.name||'')};if(Array.isArray(m.pts))c.pts=m.pts.filter(q=>isFinite(q.x)&&isFinite(q.y)).map(q=>({x:+q.x,y:+q.y}));else if(isFinite(m.x)&&isFinite(m.y)){c.x=+m.x;c.y=+m.y}else continue;marks().push(c)}saveSettings()}for(const s of o.plans||[]){if(!Array.isArray(s.wps))continue;const p=newPlan(String(s.name||'Importado'));p.wps=s.wps.filter(w=>isFinite(w.x)&&isFinite(w.y)).map(w=>({x:+w.x,y:+w.y,name:String(w.name||''),alt:String(w.alt||''),note:String(w.note||'')}));p.speed=+s.speed||160;p.draft=false;p.updated=Date.now();push(p.id);k++}saveLocal();closeSheet();renderAll();toast(k+' planes importados')}catch{toast('El texto no es válido')}}}
+
+$('#mapBtn').onclick=mapSheet;
+function mapSheet(){openSheet(`<h3>Mapa y escala</h3>
+ <p>${isDef?`Mapa de Belleau Wood (12 × 12 km), capa ${LAYERS[S.layer==='topo'?'topo':'sat'].name}: ${img.W}×${img.H} px. Cambia de capa con el botón del mapa (Satélite / Relieve).`:img.src?'Mapa cargado: '+esc(S.mapName||'imagen')+` (${img.W}×${img.H} px).`:'Sin imagen: estás usando una hoja cuadriculada de 12 × 12 km, el tamaño de Belleau Wood. Carga una captura del mapa del juego, recortada justo al borde del terreno y con el norte arriba.'}</p>
+ <div class="btns f"><button class="pri" id="upB">${img.src&&!isDef?'Cambiar imagen del mapa':'Cargar otra imagen del mapa'}</button>${img.src&&!isDef?'<button class="danger" id="rmB">Volver al mapa por defecto</button>':''}</div>
+ <div class="row f"><div><label for="mW">Ancho real del mapa (km)</label><input id="mW" class="num" type="number" step="0.01" inputmode="decimal" value="${+(S.mapW/1000).toFixed(3)}"></div><div><button id="calB" style="width:100%">Calibrar con 2 puntos</button></div></div>
+ <div class="btns f"><button id="bwB">Usar Belleau Wood (12 × 12 km)</button></div>
+ <p>Si sabes cuánto mide el mapa de lado a lado, escríbelo. Si no, usa “Calibrar”: toca dos puntos de distancia conocida (por ejemplo dos líneas de la cuadrícula de 1 km del propio mapa).</p>
+ <div class="row f"><div><label for="mG">Cuadrícula cada (m)</label><input id="mG" class="num" type="number" inputmode="numeric" value="${S.grid}"></div><div><label for="mD">Declinación magnética (° E +)</label><input id="mD" class="num" type="number" step="0.1" inputmode="decimal" value="${S.decl}"></div></div>
+ <div class="btns f"><button id="gB" class="${S.showGrid?'on':''}">Cuadrícula ${S.showGrid?'visible':'oculta'}</button><button id="uB">Velocidad en ${S.spdUnit==='kt'?'nudos':'km/h'}</button><button id="dB">Distancia en ${S.distUnit==='nm'?'millas náuticas':'km'}</button></div>
+ <p>Los rumbos se miden desde el norte de la imagen (arriba). Con declinación 0 coinciden con la brújula del juego. Las coordenadas son de 100 m desde la esquina inferior izquierda.</p>
+ <div class="btns"><button class="pri" data-close>Listo</button></div>`);
+ $('#upB').onclick=()=>$('#file').click();
+ if($('#rmB'))$('#rmB').onclick=()=>confirmBox('¿Volver al mapa por defecto?','Se quita tu imagen y se vuelve a la de Belleau Wood. Tus planes se conservan.','Volver',removeMap);
+ $('#mW').onchange=e=>{const v=parseFloat(e.target.value);if(v>0){S.mapW=v*1000;saveSettings();renderAll()}};
+ $('#mG').onchange=e=>{const v=parseFloat(e.target.value);if(v>=10){S.grid=v;saveSettings();draw()}};
+ $('#mD').onchange=e=>{const v=parseFloat(e.target.value);if(isFinite(v)){S.decl=v;saveSettings();renderAll()}};
+ $('#gB').onclick=()=>{S.showGrid=!S.showGrid;saveSettings();draw();mapSheet()};
+ $('#uB').onclick=()=>{S.spdUnit=S.spdUnit==='kt'?'kmh':'kt';saveSettings();renderAll();mapSheet()};
+ $('#dB').onclick=()=>{S.distUnit=S.distUnit==='nm'?'km':'nm';saveSettings();renderAll();mapSheet()};
+ $('#bwB').onclick=()=>{S.mapW=12000;saveSettings();renderAll();mapSheet();toast('Escala: 12 km de ancho')};
+ $('#calB').onclick=()=>{closeSheet();calPts=[];ruler=[];hint();draw()}}
+function calDialog(){const [a,b]=calPts,px=Math.hypot((b.x-a.x)*img.W,(b.y-a.y)*img.H);
+ openSheet(`<h3>Distancia real</h3><p>¿Cuántos metros hay entre los dos puntos que has tocado?</p><div class="f"><label for="cD">Metros</label><input id="cD" class="num" type="number" inputmode="decimal" value="1000"></div><div class="btns"><button id="cX">Cancelar</button><button class="pri" id="cOk">Aplicar escala</button></div>`);
+ const end=()=>{calPts=null;closeSheet();hint();draw()};
+ $('#cX').onclick=end;$('#cOk').onclick=()=>{const d=parseFloat($('#cD').value);if(d>0&&px>0){S.mapW=d/px*img.W;saveSettings();toast('Escala aplicada: el mapa mide '+(S.mapW/1000).toFixed(2)+' km de ancho')}end();renderAll()};
+ setTimeout(()=>$('#cD').select(),50)}
+
+/* ---------- imagen del mapa ---------- */
+function keep(W,H,k){if(!k||!img.W)return;const cx=map.clientWidth/2,cy=map.clientHeight/2,n=toN(cx,cy),r=img.W/W;V.s*=r;img={...img,W,H};V.tx=cx-n.x*W*V.s;V.ty=cy-n.y*H*V.s}
+function setImg(src,k){return new Promise(res=>{const im=new Image();im.onload=()=>{const W=im.naturalWidth,H=im.naturalHeight;keep(W,H,k);img={W,H,src};imgEl.src=src;imgEl.hidden=false;blank.hidden=true;tilesEl.hidden=true;imgEl.style.width=W+'px';imgEl.style.height=H+'px';if(!k)fit();renderAll();res(true)};im.onerror=()=>{toast('No se pudo cargar el mapa');res(false)};im.src=src})}
+function setTiles(L,k){keep(L.W,L.H,k);img={W:L.W,H:L.H,src:L.id};const b=i=>Math.round(i*L.W/L.n);tilesEl.innerHTML=Array.from({length:L.n*L.n},(_,i)=>{const r=Math.floor(i/L.n),c=i%L.n;return `<img alt="" src="${L.dir}/r${r}c${c}.jpg" style="left:${b(c)}px;top:${b(r)}px;width:${b(c+1)-b(c)+.6}px;height:${b(r+1)-b(r)+.6}px">`}).join('');
+ tilesEl.style.width=L.W+'px';tilesEl.style.height=L.H+'px';tilesEl.hidden=false;imgEl.hidden=true;blank.hidden=true;if(!k)fit();renderAll()}
+function setBlank(){img={W:2048,H:2048};imgEl.hidden=true;tilesEl.hidden=true;imgEl.removeAttribute('src');blank.hidden=false;blank.style.width=blank.style.height='2048px';fit();renderAll()}
+const PLACES=[['Saint-Gengoulph',40,133],['Hautevesnes',120,230],['Courchamps',295,197],['Airfield North',390,143],['Bonnesvalyn',640,103],['Buire',712,232],['Epaux-Bezu',820,227],['Licy-Clignon',360,303],['Monthiers',507,290],['Fort Douay',718,357],['Hill 193',510,397],['Eloup',95,415],['Bussiares',250,404],['Torcy-en-Valois',380,427],['Givry',510,425],['Belleau',472,462],['Etrepilly',748,452],['Le Verger Farm',905,505],['Champillon',218,610],['Outpost Bravo',380,612],['Bouresches',575,650],['Airfield South',843,653],['Marigny-en-Orxois',88,688],['Lucy-le-Bocage',400,700],['Vaux',822,812],['Fort de Vaux',890,831],['Monneaux',837,895],['Paris Farm',240,893],['Coupru',335,937],['Essomes-sur-Marne',935,965]].map(([n,x,y])=>({n,x:x*12,z:12000-y*12}));
+const WORLD=12032;const worldM=()=>S.layer==='custom'&&hasCustom()?S.mapW:WORLD;
+function drawPlaces(T){if(S.layer==='custom'&&hasCustom())return'';let h='';const k=V.s*img.W/worldM(),sz=Math.round(Math.min(22,Math.max(13,11+k*14)));
+ const MINOR=['Hill 193','Givry','Champillon','Outpost Bravo','Paris Farm','Le Verger Farm','Monneaux','Essomes-sur-Marne','Buire'];
+ for(const p of PLACES){const mi=MINOR.includes(p.n);if(mi&&k<0.13)continue;const q=toS({x:p.x/WORLD,y:1-p.z/WORLD});h+=mi?T(q.x,q.y,p.n,'#fff',Math.max(13,sz-3),'middle','rgba(15,17,19,.85)'):T(q.x,q.y,p.n.toUpperCase(),'#fff',sz,'middle','rgba(15,17,19,.85)')}return h}
+function migrate(o,key){if(!o||o[key])return false;const f=12000/WORLD,m=n=>{n.x*=f;n.y=1-(1-n.y)*f};(o.wps||[]).forEach(m);(o.pts||[]).forEach(m);if(o.x!=null&&!o.pts)m(o);o[key]=1;return true}
+const LAYERS={sat:{name:'Satélite',id:'sat',dir:'sat',W:4011,H:4011,n:4},topo:{name:'Relieve',id:'topo',dir:'topo',W:4096,H:4096,n:4},custom:{name:'Mi imagen'}};
+const hasCustom=()=>!!(S.mapAsset||S.mapLocal);
+let isDef=true;
+async function loadMap(k){let ly=S.layer||'sat';if(ly==='custom'&&!hasCustom())ly='sat';isDef=ly!=='custom';$('#lyB').textContent=LAYERS[ly].name;
+ if(ly==='custom'){if(S.mapAsset)return setImg('/_blob/'+S.mapAsset,k);const b=await idb('get');if(b)return setImg(URL.createObjectURL(b),k);ly='sat'}
+ setTiles(LAYERS[ly==='topo'?'topo':'sat'],k)}
+$('#lyB').onclick=()=>{const opts=['sat','topo'].concat(hasCustom()?['custom']:[]);const i=opts.indexOf(S.layer||'sat');S.layer=opts[(i+1)%opts.length];saveSettings();loadMap(true);toast('Capa: '+LAYERS[S.layer].name)};
+$('#file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;closeSheet();
+ isDef=false;S.layer='custom';$('#lyB').textContent=LAYERS.custom.name;const ok=await setImg(URL.createObjectURL(f));if(!ok)return;S.mapName=f.name;
+  toast('Guardando el mapa…');const A=await cap('assets');let saved=false;
+ if(A){try{const r=await A.upload(f);const old=S.mapAsset;S.mapAsset=r.id;S.mapLocal=false;saved=true;if(old&&old!==r.id)A.delete(old).catch(()=>{});idb('del');toast('Mapa guardado en tu cuenta')}catch(err){toast(err&&err.message?String(err.message):'No se pudo subir; se guarda en este dispositivo')}}
+ if(!saved){await idb('put',f);S.mapLocal=true;S.mapAsset=null;toast('Mapa guardado en este dispositivo')}
+ saveSettings();setTimeout(mapSheet,400)};
+async function removeMap(){const A=await cap('assets');if(A&&S.mapAsset)A.delete(S.mapAsset).catch(()=>{});idb('del');S.mapAsset=null;S.mapLocal=false;S.mapName='';S.mapW=12000;S.layer='sat';saveSettings();loadMap()}
+function idb(op,val){return new Promise(res=>{try{const r=indexedDB.open('plan-vuelo',1);r.onupgradeneeded=()=>r.result.createObjectStore('f');r.onerror=()=>res(null);
+ r.onsuccess=()=>{try{const t=r.result.transaction('f',op==='get'?'readonly':'readwrite'),s=t.objectStore('f');const q=op==='get'?s.get('map'):op==='put'?s.put(val,'map'):s.delete('map');q.onsuccess=()=>res(q.result);q.onerror=()=>res(null)}catch{res(null)}}}catch{res(null)}})}
+
+/* ---------- sincronización con tu cuenta ---------- */
+let col=null,ready=false;const pend={},busy={};
+function setSync(t){$('#sync').textContent=t}
+function push(id){if(!col||!ready)return;clearTimeout(pend[id]);pend[id]=setTimeout(()=>flush(id),700)}
+async function flush(id){if(busy[id]){busy[id].again=true;return}busy[id]={};
+ try{const ref=col.doc(id);if(id==='settings')await ref.set(clone(S));else{const p=plans[id];if(!p)await ref.delete();else if(!p.draft){const{synced,draft,...b}=p;await ref.set(clone(b));p.synced=true;saveLocal()}}}
+ catch(e){if(e&&e.code==='quota_exceeded')toast('Espacio lleno: elimina algún plan antiguo');else if(e&&e.code==='unavailable'){setTimeout(()=>push(id),3000)}}
+ const again=busy[id].again;delete busy[id];if(again)flush(id)}
+(async()=>{const[u,db]=await Promise.all([cap('user'),cap('db')]);if(!u||!db)return setSync('Guardado solo en este dispositivo');
+ let id=null;try{id=await u.id()}catch{}if(!id)return setSync('Guardado solo en este dispositivo');
+ col=db.collection('data/users/'+id);setSync('Conectando con tu cuenta…');
+ const tm=setTimeout(()=>setSync('Sin conexión con tu cuenta: guardado en este dispositivo'),10000);
+ col.onSnapshot(sn=>{const seen=new Set();let ch=false,rS=0;
+  for(const d of sn.docs){const v=d.data();if(!v)continue;seen.add(d.id);
+   if(d.id==='settings'){rS=v.updated||0;if(rS>(S.updated||0)){const old=S.mapAsset,oldL=S.layer;S=Object.assign({},DEF,clone(v));if(!S.mf12032){marks().forEach(m=>migrate(m,'f'));S.mf12032=1;setTimeout(saveSettings,50)}LS.set('fp.settings',S);if(S.mapAsset!==old||S.layer!==oldL)loadMap(true);ch=true}continue}
+   if(v.kind!=='plan'||!Array.isArray(v.wps))continue;const l=plans[d.id];
+   if(!l||(v.updated||0)>(l.updated||0)){plans[d.id]=Object.assign(clone(v),{synced:true,draft:false});if(migrate(plans[d.id],'f12032')){plans[d.id].updated=Date.now();push(d.id)}ch=true}else l.synced=true}
+  if(!sn.metadata.fromCache){clearTimeout(tm);setSync('Guardado en tu cuenta · disponible en todos tus dispositivos');
+   if(!ready){ready=true;for(const k in plans){const p=plans[k];if(p.draft)continue;const r=sn.docs.find(d=>d.id===k);
+     if(!r){if(p.synced){delete plans[k];ch=true}else push(k)}else if((p.updated||0)>((r.data()||{}).updated||0))push(k)}
+    if((S.updated||0)>rS)push('settings')}
+   else for(const c of sn.docChanges())if(c.type==='removed'&&plans[c.doc.id]&&!plans[c.doc.id].draft){delete plans[c.doc.id];ch=true}}
+  if(ch){saveLocal();if(sel>=P().wps.length)sel=-1;edFor=null;renderAll()}},
+ ()=>{clearTimeout(tm);setSync('Guardado solo en este dispositivo')})})();
+
+/* ---------- detalles: carreteras, edificios, líneas eléctricas ---------- */
+const ovc=$('#ovc'),octx=ovc.getContext('2d');let DT=null;
+function toM(n){return{x:n.x*img.W*mpp(),y:(1-n.y)*img.H*mpp()}}
+function pwCross(a,b){if(!DT)return[];const A=toM(a),B=toM(b),out=[];
+ for(const l of DT.pw)for(let i=2;i<l.length;i+=2){const C={x:l[i-2],y:l[i-1]},D={x:l[i],y:l[i+1]};
+  const r={x:B.x-A.x,y:B.y-A.y},q={x:D.x-C.x,y:D.y-C.y},den=r.x*q.y-r.y*q.x;if(!den)continue;
+  const t=((C.x-A.x)*q.y-(C.y-A.y)*q.x)/den,u=((C.x-A.x)*r.y-(C.y-A.y)*r.x)/den;
+  if(t>=0&&t<=1&&u>=0&&u<=1)out.push({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t})}
+ return out}
+fetch('detalles.json').then(r=>r.json()).then(j=>{const mk=()=>new Path2D();const R={0:mk(),2:mk(),3:mk(),5:mk()},Bp=mk(),Pp=mk(),Wf=mk(),Ws=mk(),pyl=[];
+ for(const[k,c]of j.water||[])for(let i=0;i+5<c.length;i+=6){Wf.moveTo(c[i],c[i+1]);Wf.lineTo(c[i+2],c[i+3]);Wf.lineTo(c[i+4],c[i+5]);Wf.closePath()}
+ for(const[k,,c]of j.roads){const P=R[k]||R[3];P.moveTo(c[0],c[1]);for(let i=2;i<c.length;i+=2)P.lineTo(c[i],c[i+1])}
+ for(const c of j.buildings){Bp.moveTo(c[0],c[1]);for(let i=2;i<c.length;i+=2)Bp.lineTo(c[i],c[i+1]);Bp.closePath()}
+ for(const c of j.power){Pp.moveTo(c[0],c[1]);for(let i=0;i<c.length;i+=2){Pp.lineTo(c[i],c[i+1]);pyl.push(c[i],c[i+1])}}
+ DT={R,Bp,Pp,Wf,Ws,pyl,pw:j.power,size:j.size};renderAll()}).catch(()=>{$('#dtB').hidden=true});
+function paintDetails(){const dpr=devicePixelRatio||1,cw=map.clientWidth,ch=map.clientHeight;
+ if(ovc.width!==Math.round(cw*dpr)||ovc.height!==Math.round(ch*dpr)){ovc.width=Math.round(cw*dpr);ovc.height=Math.round(ch*dpr)}
+ octx.setTransform(1,0,0,1,0,0);octx.clearRect(0,0,ovc.width,ovc.height);if(!DT||!S.ovl)return;
+ const k=img.W*V.s/worldM(),f=dpr*k;octx.setTransform(f,0,0,-f,dpr*V.tx,dpr*(V.ty+img.H*V.s));octx.lineCap='round';octx.lineJoin='round';
+ const L=(path,color,wm,minpx,dash)=>{octx.strokeStyle=color;octx.lineWidth=Math.max(wm,minpx/k);octx.setLineDash(dash?dash.map(v=>v/k):[]);octx.stroke(path)};
+ octx.setLineDash([]);octx.fillStyle=octx.strokeStyle='#2f86d6';octx.lineWidth=Math.max(.6/k,.5);octx.stroke(DT.Wf);octx.fill(DT.Wf);octx.globalAlpha=1;
+ if(k>0.12){octx.fillStyle='rgba(255,255,255,.9)';octx.fill(DT.Bp);if(k>0.5){octx.strokeStyle='#30343a';octx.lineWidth=1/k;octx.setLineDash([]);octx.stroke(DT.Bp)}}
+ else{octx.fillStyle='#fff';octx.fill(DT.Bp)}
+ if(k>0.3)L(DT.R[5],'rgba(255,240,210,.85)',1.8,1.2,[6,4]);
+ L(DT.R[0],'rgba(30,30,30,.8)',22,3);L(DT.R[0],'#d9dde1',20,2);
+ L(DT.R[3],'rgba(25,25,25,.55)',6,3);L(DT.R[3],'#ffffff',4.5,1.4);
+ L(DT.R[2],'rgba(25,25,25,.7)',10,4.5);L(DT.R[2],'#ffc928',8,2.8);
+ L(DT.Pp,'#ffffff',4,6);L(DT.Pp,'#e01f1f',2.4,3.2);
+ if(k>0.08){octx.setLineDash([]);const r=Math.max(3,5/k*.9);octx.fillStyle='#e01f1f';octx.strokeStyle='#fff';octx.lineWidth=1.5/k;
+  for(let i=0;i<DT.pyl.length;i+=2){octx.beginPath();octx.rect(DT.pyl[i]-r,DT.pyl[i+1]-r,2*r,2*r);octx.fill();octx.stroke()}}}
+$('#dtB').onclick=()=>{S.ovl=!S.ovl;saveSettings();renderAll();toast(S.ovl?'Detalles visibles: carreteras, edificios, agua y líneas eléctricas':'Detalles ocultos')};
+
+/* ---------- referencias visuales ---------- */
+const MK={mill:{n:'Molino',g:'<path d="M0 0L-7 -7M0 0L7 -7M0 0L7 7M0 0L-7 7"/><circle r="2" fill="#1d5fbf"/>'},
+ church:{n:'Iglesia',g:'<path d="M0 -9V9M-5 -4H5"/>'},
+ tower:{n:'Torre / antena',g:'<path d="M-6 9L0 -9L6 9M-4 3H4M-2 -3H2"/>'},
+ water:{n:'Depósito de agua',g:'<circle cy="-3" r="5"/><path d="M-3 2L-4 9M3 2L4 9"/>'},
+ bridge:{n:'Puente',g:'<path d="M-9 -3H9M-9 5Q0 -3 9 5"/>'},
+ fort:{n:'Fuerte / castillo',g:'<path d="M-7 8V-7H-4V-4H-1.5V-7H1.5V-4H4V-7H7V8Z"/>'},
+ fuel:{n:'Gasolinera',g:'<path d="M-6 9V-7H2V9M-6 -2H2M2 -3L6 0V6"/>'},
+ cross:{n:'Cruce / rotonda',g:'<circle r="4"/><path d="M0 -9V-4M0 4V9M-9 0H-4M4 0H9"/>'},
+ lz:{n:'Zona de aterrizaje',g:'<path d="M-5 -7V7M5 -7V7M-5 0H5"/>'},
+ other:{n:'Otro',g:'<circle r="3.5" fill="#1d5fbf"/>'},
+ rail:{n:'Vía de tren (línea)',line:true},
+ pline:{n:'Línea eléctrica extra (línea)',line:true}};
+let lineDraw=null;
+const marks=()=>Array.isArray(S.marks)?S.marks:(S.marks=[]);
+function hitMark(x,y){let best=null,bd=24;for(const m of marks()){const ps=m.pts||[m];for(const p of ps){const s=toS(p),d=Math.hypot(s.x-x,s.y-y);if(d<bd){bd=d;best=m}}}return best}
+function drawMarks(T){let h='';const lab=V.s*img.W/worldM()>0.25;
+ for(const m of marks()){const ty=MK[m.t]||MK.other;
+  if(ty.line){if(!m.pts||m.pts.length<1)continue;const pts=m.pts.map(toS).map(q=>q.x.toFixed(1)+','+q.y.toFixed(1)).join(' ');
+   if(m.t==='rail')h+=`<polyline points="${pts}" fill="none" stroke="#fff" stroke-width="8" stroke-linejoin="round" opacity=".8"/><polyline points="${pts}" fill="none" stroke="#202326" stroke-width="5" stroke-linejoin="round"/><polyline points="${pts}" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="7 7"/>`;
+   else h+=`<polyline points="${pts}" fill="none" stroke="#fff" stroke-width="6"/><polyline points="${pts}" fill="none" stroke="#e01f1f" stroke-width="3"/>`;
+   if(lineDraw===m)m.pts.forEach(p=>{const q=toS(p);h+=`<circle cx="${q.x}" cy="${q.y}" r="5" fill="#1d5fbf" stroke="#fff" stroke-width="2"/>`});
+   if(m.name&&lab){const q=toS(m.pts[Math.floor(m.pts.length/2)]);h+=T(q.x,q.y-10,m.name,'#202326',15)}continue}
+  const q=toS(m);h+=`<g transform="translate(${q.x.toFixed(1)} ${q.y.toFixed(1)})"><circle r="14" fill="#fff" stroke="#1d5fbf" stroke-width="2.5"/><g fill="none" stroke="#1d5fbf" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${ty.g}</g></g>`;
+  if(lab&&(m.name||ty.n))h+=T(q.x,q.y+29,m.name||ty.n,'#123d7a',15)}
+ return h}
+function markSheet(n,m){const isNew=!m;const cur=m?m.t:'mill';
+ openSheet(`<h3>${isNew?'Nueva referencia':'Editar referencia'}</h3><p>Elige qué es. Las líneas (vía de tren) se dibujan tocando varios puntos.</p>
+ <div class="btns f" id="mkT">${Object.entries(MK).map(([k,v])=>`<button data-k="${k}" class="${k===cur?'on':''}">${esc(v.n)}</button>`).join('')}</div>
+ <div class="f"><label for="mkN">Nombre o nota (opcional)</label><input id="mkN" value="${esc(m?m.name:'')}" placeholder="p. ej. Molino de Lucy"></div>
+ <div class="btns">${isNew?'':'<button class="danger" id="mkDel">Eliminar</button>'}${!isNew&&MK[m.t].line?'<button id="mkMore">Añadir puntos</button>':''}<button data-close>Cancelar</button><button class="pri" id="mkOk">${isNew?'Añadir':'Guardar'}</button></div>`);
+ let t=cur;$('#mkT').onclick=e=>{const b=e.target.closest('button');if(!b)return;t=b.dataset.k;$('#mkT').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b))};
+ $('#mkOk').onclick=()=>{const name=$('#mkN').value.trim();
+  if(isNew){const o={id:mkid(),t,name};if(MK[t].line){o.pts=[n];lineDraw=o}else{o.x=n.x;o.y=n.y}marks().push(o)}
+  else{m.name=name;if(MK[m.t].line===!!MK[t].line)m.t=t}
+  if(isNew)marks()[marks().length-1].name=name;saveSettings();closeSheet();hint();draw()};
+ if($('#mkDel'))$('#mkDel').onclick=()=>{S.marks=marks().filter(x=>x!==m);if(lineDraw===m)lineDraw=null;saveSettings();closeSheet();hint();draw()};
+ if($('#mkMore'))$('#mkMore').onclick=()=>{lineDraw=m;closeSheet();hint();draw()};
+ setTimeout(()=>$('#mkN').focus(),50)}
+function markTap(n,x,y){if(lineDraw){lineDraw.pts.push(n);saveSettings();draw();return}const m=hitMark(x,y);markSheet(n,m)}
+$('#lineDone').onclick=()=>{if(lineDraw&&lineDraw.pts.length<2)S.marks=marks().filter(x=>x!==lineDraw);lineDraw=null;saveSettings();hint();draw()};
+
+/* ---------- inicio ---------- */
+{let mg=false;for(const k in plans)if(migrate(plans[k],'f12032')){plans[k].updated=Date.now();mg=true;push(k)}if(mg)saveLocal();if(!S.mf12032){marks().forEach(m=>migrate(m,'f'));S.mf12032=1;LS.set('fp.settings',S)}}
+P();hint();renderAll();loadMap();
+}
+</script>
+</body>
+</html>
