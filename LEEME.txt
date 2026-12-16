@@ -11,7 +11,7 @@ Mapas
 En el botón Mapa eliges el mapa del servidor: Belleau Wood (12 km) o
 Anizay (10,24 km). Cada mapa guarda sus propios planes, referencias e
 imagen. Anizay trae Satélite (anizay/sat, generado con ZLS Satellite
-Tool) y Relieve (anizay/topo), aún sin nombres de pueblos.
+Tool) y Relieve (anizay/topo), con 70 nombres de lugares.
 
 Cómo publicarla
 Es una web estática: no necesita base de datos ni PHP. Sube la carpeta
