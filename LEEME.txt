@@ -1,11 +1,17 @@
-PLAN DE VUELO – Belleau Wood
-============================
+PLAN DE VUELO – Belleau Wood y Anizay
+=====================================
 
 Qué hay en esta carpeta
 - index.html      la app (todo en un archivo)
 - sat/            mapa satélite en 16 trozos
 - topo/           mapa de relieve en 16 trozos
-- detalles.json   carreteras, edificios, agua y líneas eléctricas
+- detalles.json   carreteras, edificios, agua y líneas eléctricas (Belleau Wood)
+
+Mapas
+En el botón Mapa eliges el mapa del servidor: Belleau Wood (12 km) o
+Anizay (10,24 km). Cada mapa guarda sus propios planes, referencias e
+imagen. Anizay aún no trae imagen: sale como hoja cuadriculada con las
+coordenadas correctas, y puedes cargar tu propia captura en Mapa.
 
 Cómo publicarla
 Es una web estática: no necesita base de datos ni PHP. Sube la carpeta
