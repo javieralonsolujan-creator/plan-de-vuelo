@@ -6,6 +6,7 @@ Qué hay en esta carpeta
 - sat/            mapa satélite en 16 trozos
 - topo/           mapa de relieve en 16 trozos
 - detalles.json   carreteras, edificios, agua y líneas eléctricas (Belleau Wood)
+- anizay/         satélite, relieve y detalles.json de Anizay
 
 Mapas
 En el botón Mapa eliges el mapa del servidor: Belleau Wood (12 km) o
