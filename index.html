@@ -180,7 +180,7 @@ const LS={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}
 const cap=n=>{try{return window.claude&&claude.use?claude.use(n).catch(()=>null):Promise.resolve(null)}catch{return Promise.resolve(null)}};
 
 /* ---------- estado ---------- */
-const DEF={kind:'settings',mapW:12000,decl:0,grid:1000,showGrid:true,ovl:true,marks:[],spdUnit:'kmh',distUnit:'km',mapAsset:null,mapLocal:false,mapName:'',layer:'sat',updated:0};
+const DEF={kind:'settings',mapW:12000,decl:0,grid:1000,showGrid:true,ovl:true,marks:[],spdUnit:'kmh',distUnit:'km',mapAsset:null,mapLocal:false,mapName:'',layer:'sat',map:'bw',per:{},updated:0};
 let S=Object.assign({},DEF,LS.get('fp.settings',{}));
 let plans=LS.get('fp.plans',{});
 let cur=LS.get('fp.cur',null);
@@ -190,9 +190,10 @@ const V={s:1,tx:0,ty:0};
 const undos={};
 const tilesEl=$('#tiles'),map=$('#map'),layer=$('#layer'),ov=$('#ov'),imgEl=$('#img'),blank=$('#blank');
 
-function newPlan(name){const p={kind:'plan',id:mkid(),name:name||('Plan '+(Object.keys(plans).length+1)),wps:[],speed:160,created:Date.now(),updated:Date.now(),synced:false,draft:true,f12032:1};plans[p.id]=p;return p}
-function P(){if(!plans[cur]){const l=list();cur=l.length?l[0].id:newPlan('Plan 1').id}return plans[cur]}
-const list=()=>Object.values(plans).sort((a,b)=>(b.updated||0)-(a.updated||0));
+function newPlan(name){const p={kind:'plan',id:mkid(),map:S.map||'bw',name:name||('Plan '+(Object.keys(plans).length+1)),wps:[],speed:160,created:Date.now(),updated:Date.now(),synced:false,draft:true,f12032:1};plans[p.id]=p;return p}
+function P(){if(!plans[cur]||pmap(plans[cur])!==S.map){const l=list();cur=l.length?l[0].id:newPlan('Plan 1').id}return plans[cur]}
+const pmap=p=>p.map||'bw';
+const list=()=>Object.values(plans).filter(p=>pmap(p)===(S.map||'bw')).sort((a,b)=>(b.updated||0)-(a.updated||0));
 function saveLocal(){const o={};for(const k in plans)if(!plans[k].draft)o[k]=plans[k];LS.set('fp.plans',o);LS.set('fp.cur',cur)}
 function touch(){const p=P();p.updated=Date.now();p.draft=false;saveLocal();push(p.id)}
 function snap(){const p=P();(undos[p.id]=undos[p.id]||[]).push(JSON.stringify(p.wps));if(undos[p.id].length>60)undos[p.id].shift()}
@@ -368,7 +369,7 @@ let tt=0;function toast(m){$('#toast').textContent=m;clearTimeout(tt);tt=setTime
 
 $('#planBtn').onclick=plansSheet;
 function plansSheet(){const L=list().filter(p=>!p.draft||p.id===cur);
- openSheet(`<h3>Planes de vuelo</h3><div>${L.map(p=>{const n=p.wps.length;let d=0;for(let i=1;i<n;i++)d+=leg(p.wps[i-1],p.wps[i]).d;
+ openSheet(`<h3>Planes de vuelo · ${esc(M().name)}</h3><div>${L.map(p=>{const n=p.wps.length;let d=0;for(let i=1;i<n;i++)d+=leg(p.wps[i-1],p.wps[i]).d;
   return `<div class="pl ${p.id===cur?'cur':''}"><div><div class="nm">${esc(p.name||'Sin nombre')}</div><div class="sub">${n} puntos · ${fD(d)} · ${new Date(p.updated).toLocaleDateString('es-ES',{day:'numeric',month:'short'})}</div></div><div class="btns"><button data-open="${esc(p.id)}">Abrir</button><button data-dup="${esc(p.id)}">Duplicar</button><button class="danger" data-del="${esc(p.id)}" aria-label="Eliminar">Eliminar</button></div></div>`}).join('')}</div>
   <div class="btns" style="margin-top:14px"><button class="pri" id="npB">Nuevo plan</button><button id="expB">Exportar todo</button><button id="impB">Importar</button><button data-close>Cerrar</button></div>`);
  $('#card').onclick=e=>{const b=e.target.closest('button');if(!b)return;
@@ -376,35 +377,37 @@ function plansSheet(){const L=list().filter(p=>!p.draft||p.id===cur);
   else if(b.dataset.dup){const s=plans[b.dataset.dup],p=newPlan(s.name+' (copia)');p.wps=clone(s.wps);p.speed=s.speed;cur=p.id;sel=-1;touch();renderAll();closeSheet();toast('Plan duplicado')}
   else if(b.dataset.del){const p=plans[b.dataset.del];confirmBox('¿Eliminar “'+(p.name||'plan')+'”?','Se borrará en todos tus dispositivos.','Eliminar',()=>{delete plans[p.id];if(cur===p.id){cur=null;sel=-1}saveLocal();push(p.id);renderAll();plansSheet()})}
   else if(b.id==='npB'){const p=newPlan();cur=p.id;sel=-1;tool='add';saveLocal();renderAll();closeSheet();setTimeout(()=>{$('#pName').focus();$('#pName').select()},50)}
-  else if(b.id==='expB'){const txt=JSON.stringify({app:'plan-de-vuelo',v:2,plans:list().filter(p=>!p.draft).map(({synced,draft,...p})=>p),marks:marks()});
+  else if(b.id==='expB'){const txt=JSON.stringify({app:'plan-de-vuelo',v:3,map:S.map,plans:Object.values(plans).filter(p=>!p.draft).map(({synced,draft,...p})=>({...p,map:pmap(p)})),marks:marks()});
    if(!window.claude){try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'application/json'}));a.download='planes-de-vuelo-'+new Date().toLocaleDateString('sv')+'.json';document.body.appendChild(a);a.click();a.remove();toast('Archivo descargado');return}catch{}}
    copyText(txt,'Planes copiados como texto')}
   else if(b.id==='impB')importSheet()}}
 function openPlan(id){cur=id;sel=-1;ruler=[];saveLocal();renderAll();if(P().wps.length)centerOn(P().wps)}
 function importSheet(){openSheet(`<h3>Importar planes</h3><p>Pega aquí un código de plan compartido (empieza por PV1.), o elige el archivo que descargaste con “Exportar todo”.</p><div class="f"><input type="file" id="impF" accept=".json,application/json,text/plain"></div><textarea id="impT"></textarea><div class="btns" style="margin-top:12px"><button data-close>Cancelar</button><button class="pri" id="impOk">Importar</button></div>`);
  $('#impF').onchange=async e=>{const f=e.target.files[0];if(f)$('#impT').value=await f.text()};
- $('#impOk').onclick=async()=>{const raw=$('#impT').value;if(/PV[01]\./.test(raw)){try{const o=await decodePlan(raw);closeSheet();applyShared(o)}catch{toast('El código no es válido')}return}try{const o=JSON.parse(raw);let k=0;if(Array.isArray(o.marks)){for(const m of o.marks){if(!m||!MK[m.t])continue;const c={id:mkid(),t:m.t,name:String(m.name||'')};if(Array.isArray(m.pts))c.pts=m.pts.filter(q=>isFinite(q.x)&&isFinite(q.y)).map(q=>({x:+q.x,y:+q.y}));else if(isFinite(m.x)&&isFinite(m.y)){c.x=+m.x;c.y=+m.y}else continue;marks().push(c)}saveSettings()}for(const s of o.plans||[]){if(!Array.isArray(s.wps))continue;const p=newPlan(String(s.name||'Importado'));p.wps=s.wps.filter(w=>isFinite(w.x)&&isFinite(w.y)).map(w=>({x:+w.x,y:+w.y,name:String(w.name||''),alt:String(w.alt||''),note:String(w.note||'')}));p.speed=+s.speed||160;p.draft=false;p.updated=Date.now();push(p.id);k++}saveLocal();closeSheet();renderAll();toast(k+' planes importados')}catch{toast('El texto no es válido')}}}
+ $('#impOk').onclick=async()=>{const raw=$('#impT').value;if(/PV[01]\./.test(raw)){try{const o=await decodePlan(raw);closeSheet();applyShared(o)}catch{toast('El código no es válido')}return}try{const o=JSON.parse(raw);let k=0;const om=MAPS[o.map]?o.map:'bw',MKS=marksOf(om);if(Array.isArray(o.marks)){for(const m of o.marks){if(!m||!MK[m.t])continue;const c={id:mkid(),t:m.t,name:String(m.name||'')};if(Array.isArray(m.pts))c.pts=m.pts.filter(q=>isFinite(q.x)&&isFinite(q.y)).map(q=>({x:+q.x,y:+q.y}));else if(isFinite(m.x)&&isFinite(m.y)){c.x=+m.x;c.y=+m.y}else continue;MKS.push(c)}saveSettings()}for(const s of o.plans||[]){if(!Array.isArray(s.wps))continue;const p=newPlan(String(s.name||'Importado'));p.map=MAPS[s.map]?s.map:om;p.wps=s.wps.filter(w=>isFinite(w.x)&&isFinite(w.y)).map(w=>({x:+w.x,y:+w.y,name:String(w.name||''),alt:String(w.alt||''),note:String(w.note||'')}));p.speed=+s.speed||160;p.draft=false;p.updated=Date.now();push(p.id);k++}saveLocal();closeSheet();renderAll();toast(k+' planes importados')}catch{toast('El texto no es válido')}}}
 
 $('#mapBtn').onclick=mapSheet;
-function mapSheet(){openSheet(`<h3>Mapa y escala</h3>
- <p>${isDef?`Mapa de Belleau Wood (12 × 12 km), capa ${LAYERS[S.layer==='topo'?'topo':'sat'].name}: ${img.W}×${img.H} px. Cambia de capa con el botón del mapa (Satélite / Relieve).`:img.src?'Mapa cargado: '+esc(S.mapName||'imagen')+` (${img.W}×${img.H} px).`:'Sin imagen: estás usando una hoja cuadriculada de 12 × 12 km, el tamaño de Belleau Wood. Carga una captura del mapa del juego, recortada justo al borde del terreno y con el norte arriba.'}</p>
+function mapSheet(){const m=M(),ks=Object.keys(m.layers);openSheet(`<h3>Mapa y escala</h3>
+ <div class="f"><label>Mapa del servidor</label><div class="btns" id="mapPick">${Object.entries(MAPS).map(([id,o])=>`<button data-map="${id}" class="${id===S.map?'on':''}">${esc(o.name)} (${o.km} km)</button>`).join('')}</div></div>
+ <p>${isDef&&img.src?`Mapa de ${esc(m.name)} (${m.km} × ${m.km} km), capa ${m.layers[S.layer]?m.layers[S.layer].name:''}: ${img.W}×${img.H} px.${ks.length>1?' Cambia de capa con el botón del mapa ('+ks.map(k=>m.layers[k].name).join(' / ')+').':''}`:img.src?'Mapa cargado: '+esc(S.mapName||'imagen')+` (${img.W}×${img.H} px).`:`Sin imagen: estás usando una hoja cuadriculada de ${m.km} × ${m.km} km, el tamaño de ${esc(m.name)}. La cuadrícula y las coordenadas X / Z ya son las del mapa. Carga una captura del mapa del juego, recortada justo al borde del terreno y con el norte arriba.`}</p>
  <div class="btns f"><button class="pri" id="upB">${img.src&&!isDef?'Cambiar imagen del mapa':'Cargar otra imagen del mapa'}</button>${img.src&&!isDef?'<button class="danger" id="rmB">Volver al mapa por defecto</button>':''}</div>
  <div class="row f"><div><label for="mW">Ancho real del mapa (km)</label><input id="mW" class="num" type="number" step="0.01" inputmode="decimal" value="${+(S.mapW/1000).toFixed(3)}"></div><div><button id="calB" style="width:100%">Calibrar con 2 puntos</button></div></div>
- <div class="btns f"><button id="bwB">Usar Belleau Wood (12 × 12 km)</button></div>
+ <div class="btns f"><button id="bwB">Usar el tamaño de ${esc(m.name)} (${m.km} km)</button></div>
  <p>Si sabes cuánto mide el mapa de lado a lado, escríbelo. Si no, usa “Calibrar”: toca dos puntos de distancia conocida (por ejemplo dos líneas de la cuadrícula de 1 km del propio mapa).</p>
  <div class="row f"><div><label for="mG">Cuadrícula cada (m)</label><input id="mG" class="num" type="number" inputmode="numeric" value="${S.grid}"></div><div><label for="mD">Declinación magnética (° E +)</label><input id="mD" class="num" type="number" step="0.1" inputmode="decimal" value="${S.decl}"></div></div>
  <div class="btns f"><button id="gB" class="${S.showGrid?'on':''}">Cuadrícula ${S.showGrid?'visible':'oculta'}</button><button id="uB">Velocidad en ${S.spdUnit==='kt'?'nudos':'km/h'}</button><button id="dB">Distancia en ${S.distUnit==='nm'?'millas náuticas':'km'}</button></div>
  <p>Los rumbos se miden desde el norte de la imagen (arriba). Con declinación 0 coinciden con la brújula del juego. Las coordenadas son de 100 m desde la esquina inferior izquierda.</p>
  <div class="btns"><button class="pri" data-close>Listo</button></div>`);
  $('#upB').onclick=()=>$('#file').click();
- if($('#rmB'))$('#rmB').onclick=()=>confirmBox('¿Volver al mapa por defecto?','Se quita tu imagen y se vuelve a la de Belleau Wood. Tus planes se conservan.','Volver',removeMap);
+ if($('#rmB'))$('#rmB').onclick=()=>confirmBox('¿Volver al mapa por defecto?','Se quita tu imagen y se vuelve al mapa de '+M().name+'. Tus planes se conservan.','Volver',removeMap);
  $('#mW').onchange=e=>{const v=parseFloat(e.target.value);if(v>0){S.mapW=v*1000;saveSettings();renderAll()}};
  $('#mG').onchange=e=>{const v=parseFloat(e.target.value);if(v>=10){S.grid=v;saveSettings();draw()}};
  $('#mD').onchange=e=>{const v=parseFloat(e.target.value);if(isFinite(v)){S.decl=v;saveSettings();renderAll()}};
  $('#gB').onclick=()=>{S.showGrid=!S.showGrid;saveSettings();draw();mapSheet()};
  $('#uB').onclick=()=>{S.spdUnit=S.spdUnit==='kt'?'kmh':'kt';saveSettings();renderAll();mapSheet()};
  $('#dB').onclick=()=>{S.distUnit=S.distUnit==='nm'?'km':'nm';saveSettings();renderAll();mapSheet()};
- $('#bwB').onclick=()=>{S.mapW=12000;saveSettings();renderAll();mapSheet();toast('Escala: 12 km de ancho')};
+ $('#bwB').onclick=()=>{S.mapW=M().mapW;saveSettings();renderAll();mapSheet();toast('Escala: '+M().km+' km de ancho')};
+ $('#mapPick').onclick=e=>{const b=e.target.closest('button[data-map]');if(!b||b.dataset.map===S.map)return;switchMap(b.dataset.map);mapSheet();toast('Mapa: '+M().name)};
  $('#calB').onclick=()=>{closeSheet();calPts=[];ruler=[];hint();draw()}}
 function calDialog(){const [a,b]=calPts,px=Math.hypot((b.x-a.x)*img.W,(b.y-a.y)*img.H);
  openSheet(`<h3>Distancia real</h3><p>¿Cuántos metros hay entre los dos puntos que has tocado?</p><div class="f"><label for="cD">Metros</label><input id="cD" class="num" type="number" inputmode="decimal" value="1000"></div><div class="btns"><button id="cX">Cancelar</button><button class="pri" id="cOk">Aplicar escala</button></div>`);
@@ -418,29 +421,48 @@ function setImg(src,k){return new Promise(res=>{const im=new Image();im.onload=(
 let TB=[],TI=[];
 function setTiles(L,k){keep(L.W,L.H,k);img={W:L.W,H:L.H,src:L.id};const b=i=>Math.round(i*L.W/L.n);TB=[];TI=[];tilesEl.innerHTML='<canvas id="basec" style="position:absolute;left:0;top:0"></canvas>';for(let i=0;i<L.n*L.n;i++){const r=Math.floor(i/L.n),c=i%L.n;TB.push([b(c),b(r),b(c+1),b(r+1)]);const im=new Image(),u=`${L.dir}/r${r}c${c}.jpg`;let n=0;im.onload=draw;im.onerror=()=>{if(++n<8)setTimeout(()=>{if(TI.includes(im))im.src=u+'?r='+n},600*n)};im.src=u;TI.push(im)}
  tilesEl.style.width=tilesEl.style.height='0';tilesEl.hidden=false;imgEl.hidden=true;blank.hidden=true;if(!k)fit();renderAll()}
-function setBlank(){img={W:2048,H:2048};imgEl.hidden=true;tilesEl.hidden=true;imgEl.removeAttribute('src');blank.hidden=false;blank.style.width=blank.style.height='2048px';fit();renderAll()}
+function setBlank(){TB=[];TI=[];img={W:2048,H:2048};imgEl.hidden=true;tilesEl.hidden=true;imgEl.removeAttribute('src');blank.hidden=false;blank.style.width=blank.style.height='2048px';fit();renderAll()}
 const PLACES=[['Saint-Gengoulph',40,133],['Hautevesnes',120,230],['Courchamps',295,197],['Airfield North',390,143],['Bonnesvalyn',640,103],['Buire',712,232],['Epaux-Bezu',820,227],['Licy-Clignon',360,303],['Monthiers',507,290],['Fort Douay',718,357],['Hill 193',510,397],['Eloup',95,415],['Bussiares',250,404],['Torcy-en-Valois',380,427],['Givry',510,425],['Belleau',472,462],['Etrepilly',748,452],['Le Verger Farm',905,505],['Champillon',218,610],['Outpost Bravo',380,612],['Bouresches',575,650],['Airfield South',843,653],['Marigny-en-Orxois',88,688],['Lucy-le-Bocage',400,700],['Vaux',822,812],['Fort de Vaux',890,831],['Monneaux',837,895],['Paris Farm',240,893],['Coupru',335,937],['Essomes-sur-Marne',935,965]].map(([n,x,y])=>({n,x:x*12,z:12000-y*12}));
-const WORLD=12032;const worldM=()=>S.layer==='custom'&&hasCustom()?S.mapW:WORLD;
-function drawPlaces(T){if(S.layer==='custom'&&hasCustom())return'';let h='';const k=V.s*img.W/worldM(),sz=Math.round(Math.min(22,Math.max(13,11+k*14)));
- const MINOR=['Hill 193','Givry','Champillon','Outpost Bravo','Paris Farm','Le Verger Farm','Monneaux','Essomes-sur-Marne','Buire'];
- for(const p of PLACES){const mi=MINOR.includes(p.n);if(mi&&k<0.13)continue;const q=toS({x:p.x/WORLD,y:1-p.z/WORLD});h+=mi?T(q.x,q.y,p.n,'#fff',Math.max(13,sz-3),'middle','rgba(15,17,19,.85)'):T(q.x,q.y,p.n.toUpperCase(),'#fff',sz,'middle','rgba(15,17,19,.85)')}return h}
+const WORLD=12032;
+const MAPS={
+ bw:{name:'Belleau Wood',km:12,mapW:12000,world:WORLD,details:'detalles.json',places:PLACES,
+  minor:['Hill 193','Givry','Champillon','Outpost Bravo','Paris Farm','Le Verger Farm','Monneaux','Essomes-sur-Marne','Buire'],
+  layers:{sat:{name:'Satélite',id:'sat',dir:'sat',W:4011,H:4011,n:4},topo:{name:'Relieve',id:'topo',dir:'topo',W:4096,H:4096,n:4}}},
+ anizay:{name:'Anizay',km:10.24,mapW:10240,world:10240,details:'anizay/detalles.json',
+  places:[['Dehqobad',470,9355],['Rangrezan',2925,9165],['Barekzi east',2380,9045],['Zarifkheyl',4665,9125],['Barekzi',2025,8930],['Barekzi oil',1560,8655],['Hameed',2420,8630],['Mahajerin',810,8600],['Deraz north',4930,8620],['Fob Obeh',3075,8450],['Mahajerin south',700,8200],['Deraz',4985,8225],['Anizay',4080,8005],['Angama',2730,7965],['Siltou',2260,7830],['Mezenti',605,7745],['Abka',1775,7750],['Musakhan north',4620,7485],['Sufian',1485,7285],['Sufian east',1735,7310],['Baluchan',505,7100],['Seyyedan',2990,7140],['Khas',3995,7010],['Musakhan',4970,6985],['Sabka',730,6810],['Domi',2560,6680],['Sufian oil',1345,6620],['Sekab',1940,6545],['Herati',8975,9395],['Tebbi',6805,8370],['Zaranj',6175,7025],['Landay',7365,6880],['Landay airfield',8435,7045],['Qattar',1385,5735],['Gholam',1765,5790],['Fob Nauzad',4505,5825],['Alis Oil',5530,5655],['Didar',165,5415],['Baris',1530,5295],['Gabir',2330,5195],['Erkou',3285,5360],['Idak',5200,5075],['Kakoran',1425,4610],['Camel race track',1995,4585],['Makan aljamal',3455,4520],['Cleopatras Cave',2690,3935],['Hotel construction site',1850,3765],['Janur',5185,3570],['Akhund North',1855,3050],['Qalandar',3545,2875],['Akhund Oilfield',2580,2555],['Maku',6870,5575],['Naw',7340,5275],['Naudeh',8400,5170],['Dola',6335,4665],['Arnay',7125,3615],['Mian',7910,3000],['Gorqan',6420,2385],['Akhund',1985,2200],['Giza',920,1900],['Amaro',3145,1765],['Riqay airfield',3590,1525],['Fob thirty palms',5145,1820],['Asadis Oil',1730,1390],['Kaza',1055,1200],['Abu Simbel',1265,1075],['Akhund South',2370,1140],['Riqay',3570,685],['Bum',5820,910],['Murabat',9550,1440]].map(([n,x,z])=>({n,x,z})),
+  minor:['Barekzi east','Barekzi oil','Mahajerin south','Deraz north','Musakhan north','Sufian east','Sufian oil','Camel race track','Hotel construction site','Akhund North','Akhund South','Akhund Oilfield','Asadis Oil','Alis Oil','Cleopatras Cave','Kaza','Abu Simbel','Makan aljamal','Fob Obeh','Fob Nauzad','Fob thirty palms'],
+  layers:{sat:{name:'Satélite',id:'anizay-sat',dir:'anizay/sat',W:7200,H:7200,n:6},topo:{name:'Relieve',id:'anizay-topo',dir:'anizay/topo',W:4096,H:4096,n:4}}}};
+const M=()=>MAPS[S.map]||MAPS.bw;
+const worldM=()=>S.layer==='custom'&&hasCustom()?S.mapW:M().world;
+/* cada mapa guarda su propia imagen, escala, capa y referencias */
+const PER=['mapAsset','mapLocal','mapName','mapW','layer','marks'];
+function perDef(id){const m=MAPS[id]||MAPS.bw;return{mapAsset:null,mapLocal:false,mapName:'',mapW:m.mapW,layer:Object.keys(m.layers)[0]||'sat',marks:[]}}
+function marksOf(id){if(id===S.map)return marks();S.per=S.per||{};const o=S.per[id]=S.per[id]||perDef(id);return Array.isArray(o.marks)?o.marks:(o.marks=[])}
+function switchMap(id){if(!MAPS[id]||id===S.map)return;S.per=S.per||{};const o={};for(const k of PER)o[k]=S[k];S.per[S.map||'bw']=o;
+ const n=Object.assign(perDef(id),S.per[id]||{});for(const k of PER)S[k]=n[k];delete S.per[id];S.map=id;saveSettings();
+ sel=-1;ruler=[];calPts=null;lineDraw=null;edFor=null;cur=null;const l=list();if(l.length)cur=l[0].id;P();saveLocal();loadDetails();loadMap()}
+function drawPlaces(T){if(S.layer==='custom'&&hasCustom())return'';const m=M(),W=m.world;let h='';const k=V.s*img.W/worldM(),sz=Math.round(Math.min(22,Math.max(13,11+k*14)));
+ for(const p of m.places){const mi=m.minor.includes(p.n);if(mi&&k<0.13)continue;const q=toS({x:p.x/W,y:1-p.z/W});h+=mi?T(q.x,q.y,p.n,'#fff',Math.max(13,sz-3),'middle','rgba(15,17,19,.85)'):T(q.x,q.y,p.n.toUpperCase(),'#fff',sz,'middle','rgba(15,17,19,.85)')}return h}
 function migrate(o,key){if(!o||o[key])return false;const f=12000/WORLD,m=n=>{n.x*=f;n.y=1-(1-n.y)*f};(o.wps||[]).forEach(m);(o.pts||[]).forEach(m);if(o.x!=null&&!o.pts)m(o);o[key]=1;return true}
-const LAYERS={sat:{name:'Satélite',id:'sat',dir:'sat',W:4011,H:4011,n:4},topo:{name:'Relieve',id:'topo',dir:'topo',W:4096,H:4096,n:4},custom:{name:'Mi imagen'}};
 const hasCustom=()=>!!(S.mapAsset||S.mapLocal);
 let isDef=true;
-async function loadMap(k){let ly=S.layer||'sat';if(ly==='custom'&&!hasCustom())ly='sat';isDef=ly!=='custom';$('#lyB').textContent=LAYERS[ly].name;
- if(ly==='custom'){if(S.mapAsset)return setImg('/_blob/'+S.mapAsset,k);const b=await idb('get');if(b)return setImg(URL.createObjectURL(b),k);ly='sat'}
- setTiles(LAYERS[ly==='topo'?'topo':'sat'],k)}
-$('#lyB').onclick=()=>{const opts=['sat','topo'].concat(hasCustom()?['custom']:[]);const i=opts.indexOf(S.layer||'sat');S.layer=opts[(i+1)%opts.length];saveSettings();loadMap(true);toast('Capa: '+LAYERS[S.layer].name)};
+const lyName=k=>k==='custom'?'Mi imagen':M().layers[k]?M().layers[k].name:'Cuadrícula';
+const lyOpts=()=>Object.keys(M().layers).concat(hasCustom()?['custom']:[]);
+let mapTok=0;
+async function loadMap(k){const tok=++mapTok,L=M().layers,first=Object.keys(L)[0]||null;let ly=S.layer;if(ly==='custom'&&!hasCustom())ly=first;if(ly!=='custom'&&!L[ly])ly=first;isDef=ly!=='custom';
+ $('#lyB').textContent=lyName(ly);$('#lyB').hidden=lyOpts().length<2;$('#mapBtn .lbl').textContent=M().name;
+ if(ly==='custom'){if(S.mapAsset)return setImg('/_blob/'+S.mapAsset,k);const b=await idb('get');if(tok!==mapTok)return;if(b)return setImg(URL.createObjectURL(b),k);isDef=true;ly=first}
+ if(!ly)return setBlank();setTiles(L[ly],k)}
+$('#lyB').onclick=()=>{const opts=lyOpts();if(opts.length<2)return;const i=opts.indexOf(S.layer);S.layer=opts[(i+1)%opts.length];saveSettings();loadMap(true);toast('Capa: '+lyName(S.layer))};
 $('#file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;closeSheet();
- isDef=false;S.layer='custom';$('#lyB').textContent=LAYERS.custom.name;const ok=await setImg(URL.createObjectURL(f));if(!ok)return;S.mapName=f.name;
+ isDef=false;S.layer='custom';$('#lyB').textContent=lyName('custom');const ok=await setImg(URL.createObjectURL(f));if(!ok)return;S.mapName=f.name;
   toast('Guardando el mapa…');const A=await cap('assets');let saved=false;
  if(A){try{const r=await A.upload(f);const old=S.mapAsset;S.mapAsset=r.id;S.mapLocal=false;saved=true;if(old&&old!==r.id)A.delete(old).catch(()=>{});idb('del');toast('Mapa guardado en tu cuenta')}catch(err){toast(err&&err.message?String(err.message):'No se pudo subir; se guarda en este dispositivo')}}
  if(!saved){await idb('put',f);S.mapLocal=true;S.mapAsset=null;toast('Mapa guardado en este dispositivo')}
  saveSettings();setTimeout(mapSheet,400)};
-async function removeMap(){const A=await cap('assets');if(A&&S.mapAsset)A.delete(S.mapAsset).catch(()=>{});idb('del');S.mapAsset=null;S.mapLocal=false;S.mapName='';S.mapW=12000;S.layer='sat';saveSettings();loadMap()}
+async function removeMap(){const A=await cap('assets');if(A&&S.mapAsset)A.delete(S.mapAsset).catch(()=>{});idb('del');S.mapAsset=null;S.mapLocal=false;S.mapName='';S.mapW=M().mapW;S.layer=Object.keys(M().layers)[0]||'sat';saveSettings();loadMap()}
 function idb(op,val){return new Promise(res=>{try{const r=indexedDB.open('plan-vuelo',1);r.onupgradeneeded=()=>r.result.createObjectStore('f');r.onerror=()=>res(null);
- r.onsuccess=()=>{try{const t=r.result.transaction('f',op==='get'?'readonly':'readwrite'),s=t.objectStore('f');const q=op==='get'?s.get('map'):op==='put'?s.put(val,'map'):s.delete('map');q.onsuccess=()=>res(q.result);q.onerror=()=>res(null)}catch{res(null)}}}catch{res(null)}})}
+ r.onsuccess=()=>{try{const t=r.result.transaction('f',op==='get'?'readonly':'readwrite'),s=t.objectStore('f');const key=S.map&&S.map!=='bw'?'map_'+S.map:'map',q=op==='get'?s.get(key):op==='put'?s.put(val,key):s.delete(key);q.onsuccess=()=>res(q.result);q.onerror=()=>res(null)}catch{res(null)}}}catch{res(null)}})}
 
 /* ---------- sincronización con tu cuenta ---------- */
 let col=null,ready=false;const pend={},busy={};
@@ -456,7 +478,7 @@ async function flush(id){if(busy[id]){busy[id].again=true;return}busy[id]={};
  const tm=setTimeout(()=>setSync('Sin conexión con tu cuenta: guardado en este dispositivo'),10000);
  col.onSnapshot(sn=>{const seen=new Set();let ch=false,rS=0;
   for(const d of sn.docs){const v=d.data();if(!v)continue;seen.add(d.id);
-   if(d.id==='settings'){rS=v.updated||0;if(rS>(S.updated||0)){const old=S.mapAsset,oldL=S.layer;S=Object.assign({},DEF,clone(v));if(!S.mf12032){marks().forEach(m=>migrate(m,'f'));S.mf12032=1;setTimeout(saveSettings,50)}LS.set('fp.settings',S);if(S.mapAsset!==old||S.layer!==oldL)loadMap(true);ch=true}continue}
+   if(d.id==='settings'){rS=v.updated||0;if(rS>(S.updated||0)){const old=S.mapAsset,oldL=S.layer,oldM=S.map;S=Object.assign({},DEF,clone(v));if(!S.mf12032){marks().forEach(m=>migrate(m,'f'));S.mf12032=1;setTimeout(saveSettings,50)}LS.set('fp.settings',S);if(S.map!==oldM){sel=-1;cur=null;loadDetails();loadMap()}else if(S.mapAsset!==old||S.layer!==oldL)loadMap(true);ch=true}continue}
    if(v.kind!=='plan'||!Array.isArray(v.wps))continue;const l=plans[d.id];
    if(!l||(v.updated||0)>(l.updated||0)){plans[d.id]=Object.assign(clone(v),{synced:true,draft:false});if(migrate(plans[d.id],'f12032')){plans[d.id].updated=Date.now();push(d.id)}ch=true}else l.synced=true}
   if(!sn.metadata.fromCache){clearTimeout(tm);setSync('Guardado en tu cuenta · disponible en todos tus dispositivos');
@@ -484,13 +506,14 @@ function pwCross(a,b){if(!DT)return[];const A=toM(a),B=toM(b),out=[];
   const t=((C.x-A.x)*q.y-(C.y-A.y)*q.x)/den,u=((C.x-A.x)*r.y-(C.y-A.y)*r.x)/den;
   if(t>=0&&t<=1&&u>=0&&u<=1)out.push({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t})}
  return out}
-(function gj(n){return fetch('detalles.json'+(n?'?r='+n:'')).then(r=>{if(!r.ok)throw 0;return r.json()}).catch(e=>n<6?new Promise(z=>setTimeout(z,800*(n+1))).then(()=>gj(n+1)):Promise.reject(e))})(0).then(j=>{const mk=()=>new Path2D();const R={0:mk(),2:mk(),3:mk(),5:mk()},Bp=mk(),Pp=mk(),Wf=mk(),Ws=mk(),pyl=[];
+let dtTok=0;function loadDetails(){const tok=++dtTok,u=M().details;DT=null;$('#dtB').hidden=!u;draw();if(!u)return;
+(function gj(n){return fetch(u+(n?'?r='+n:'')).then(r=>{if(!r.ok)throw 0;return r.json()}).catch(e=>n<6?new Promise(z=>setTimeout(z,800*(n+1))).then(()=>gj(n+1)):Promise.reject(e))})(0).then(j=>{const mk=()=>new Path2D();const R={0:mk(),2:mk(),3:mk(),5:mk()},Bp=mk(),Pp=mk(),Wf=mk(),Ws=mk(),pyl=[];
  for(const[k,c]of j.water||[])for(let i=0;i+5<c.length;i+=6){Wf.moveTo(c[i],c[i+1]);Wf.lineTo(c[i+2],c[i+3]);Wf.lineTo(c[i+4],c[i+5]);Wf.closePath()}
  for(const[k,,c]of j.roads){const P=R[k]||R[3];P.moveTo(c[0],c[1]);for(let i=2;i<c.length;i+=2)P.lineTo(c[i],c[i+1])}
  for(const c of j.buildings){Bp.moveTo(c[0],c[1]);for(let i=2;i<c.length;i+=2)Bp.lineTo(c[i],c[i+1]);Bp.closePath()}
  for(const c of j.power){Pp.moveTo(c[0],c[1]);for(let i=0;i<c.length;i+=2){Pp.lineTo(c[i],c[i+1]);pyl.push(c[i],c[i+1])}}
  const wat=(j.water||[]).map(([k,c])=>{let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(let i=0;i<c.length;i+=2){x0=Math.min(x0,c[i]);x1=Math.max(x1,c[i]);y0=Math.min(y0,c[i+1]);y1=Math.max(y1,c[i+1])}return{k,c,x0,y0,x1,y1}});
- DT={R,Bp,Pp,Wf,Ws,pyl,wat,pw:j.power,size:j.size};renderAll()}).catch(()=>{$('#dtB').hidden=true});
+ if(tok!==dtTok)return;DT={R,Bp,Pp,Wf,Ws,pyl,wat,pw:j.power,size:j.size};renderAll()}).catch(()=>{if(tok===dtTok)$('#dtB').hidden=true})}
 function paintDetails(){const dpr=devicePixelRatio||1,cw=map.clientWidth,ch=map.clientHeight;
  if(ovc.width!==Math.round(cw*dpr)||ovc.height!==Math.round(ch*dpr)){ovc.width=Math.round(cw*dpr);ovc.height=Math.round(ch*dpr)}
  octx.setTransform(1,0,0,1,0,0);octx.clearRect(0,0,ovc.width,ovc.height);if(!DT||!S.ovl)return;
@@ -506,6 +529,7 @@ function paintDetails(){const dpr=devicePixelRatio||1,cw=map.clientWidth,ch=map.
  L(DT.Pp,'#ffffff',4,6);L(DT.Pp,'#e01f1f',2.4,3.2);
  if(k>0.08){octx.setLineDash([]);const r=Math.max(3,5/k*.9);octx.fillStyle='#e01f1f';octx.strokeStyle='#fff';octx.lineWidth=1.5/k;
   for(let i=0;i<DT.pyl.length;i+=2){octx.beginPath();octx.rect(DT.pyl[i]-r,DT.pyl[i+1]-r,2*r,2*r);octx.fill();octx.stroke()}}}
+loadDetails();
 $('#dtB').onclick=()=>{S.ovl=!S.ovl;saveSettings();renderAll();toast(S.ovl?'Detalles visibles: carreteras, edificios, agua y líneas eléctricas':'Detalles ocultos')};
 
 /* ---------- referencias visuales ---------- */
@@ -580,12 +604,12 @@ const b64u=u8=>{let s='';for(let i=0;i<u8.length;i+=8192)s+=String.fromCharCode.
 const ub64=t=>{t=t.replace(/-/g,'+').replace(/_/g,'/');const s=atob(t);const u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u};
 async function zip(str,inflate){const cs=inflate?new DecompressionStream('deflate-raw'):new CompressionStream('deflate-raw');const st=new Blob([str]).stream().pipeThrough(cs);return new Uint8Array(await new Response(st).arrayBuffer())}
 const Q=v=>Math.round(v*1e5);
-async function encodePlan(p,withMarks){const o={n:p.name,s:Math.round(p.speed),w:p.wps.map(w=>[Q(w.x),Q(w.y),w.name||'',w.alt||'',w.note||''])};
+async function encodePlan(p,withMarks){const o={n:p.name,s:Math.round(p.speed),mp:S.map==='bw'?undefined:S.map,w:p.wps.map(w=>[Q(w.x),Q(w.y),w.name||'',w.alt||'',w.note||''])};
  if(withMarks)o.m=marks().map(m=>[m.id,m.t,m.name||'',m.pts?m.pts.map(q=>[Q(q.x),Q(q.y)]):[Q(m.x),Q(m.y)],m.r||0]);
  const j=JSON.stringify(o);try{if(window.CompressionStream)return 'PV1.'+b64u(await zip(j))}catch{}return 'PV0.'+b64u(new TextEncoder().encode(j))}
 async function decodePlan(code){code=String(code).trim();const i=code.search(/PV[01]\./);if(i<0)throw 0;code=code.slice(i).split(/[\s"'<>]/)[0];const v=code[2],body=code.slice(4);
  const bytes=ub64(body);const j=v==='1'?new TextDecoder().decode(await zip(bytes,true)):new TextDecoder().decode(bytes);return JSON.parse(j)}
-function applyShared(o){const D=v=>Math.min(1,Math.max(0,(+v||0)/1e5));const p=newPlan(String(o.n||'Plan compartido').slice(0,80));
+function applyShared(o){const D=v=>Math.min(1,Math.max(0,(+v||0)/1e5));const mp=MAPS[o.mp]?o.mp:'bw';if(mp!==S.map)switchMap(mp);const p=newPlan(String(o.n||'Plan compartido').slice(0,80));
  p.wps=(o.w||[]).map(a=>({x:D(a[0]),y:D(a[1]),name:String(a[2]||'').slice(0,60),alt:String(a[3]||'').slice(0,20),note:String(a[4]||'').slice(0,120)}));p.speed=+o.s||160;cur=p.id;sel=-1;touch();
  let k=0;if(Array.isArray(o.m)){const have=new Set(marks().map(m=>m.id));for(const a of o.m){const[id,t,name,pos,r]=a;if(!MK[t]||have.has(id))continue;const m={id:String(id).slice(0,30),t,name:String(name||'').slice(0,60)};
   if(Array.isArray(pos[0]))m.pts=pos.map(q=>({x:D(q[0]),y:D(q[1])}));else{m.x=D(pos[0]);m.y=D(pos[1])}if(r)m.r=+r;marks().push(m);k++}if(k)saveSettings()}
@@ -601,7 +625,7 @@ function shareSheet(){const p=P();if(!p.wps.length)return toast('El plan no tien
  if($('#shL'))$('#shL').onclick=()=>copyText(location.origin+location.pathname+'#'+code,'Enlace copiado')}
 $('#shareBtn').onclick=shareSheet;
 async function sharedFromHash(){const h=decodeURIComponent(location.hash||'');if(!/PV[01]\./.test(h))return;try{const o=await decodePlan(h);history.replaceState(null,'',location.pathname+location.search);
- openSheet(`<h3>Plan compartido</h3><p>Te han pasado el plan “${esc(o.n||'')}” con ${(o.w||[]).length} puntos${o.m&&o.m.length?' y '+o.m.length+' referencias':''}.</p><div class="btns"><button data-close>Ahora no</button><button class="pri" id="shOk">Cargar plan</button></div>`);
+ openSheet(`<h3>Plan compartido</h3><p>Te han pasado el plan “${esc(o.n||'')}” de ${esc((MAPS[o.mp]||MAPS.bw).name)} con ${(o.w||[]).length} puntos${o.m&&o.m.length?' y '+o.m.length+' referencias':''}.</p><div class="btns"><button data-close>Ahora no</button><button class="pri" id="shOk">Cargar plan</button></div>`);
  $('#shOk').onclick=()=>{closeSheet();applyShared(o)}}catch{toast('El enlace del plan no es válido')}}
 
 P();hint();renderAll();loadMap();sharedFromHash();
