@@ -10,8 +10,8 @@ Qué hay en esta carpeta
 Mapas
 En el botón Mapa eliges el mapa del servidor: Belleau Wood (12 km) o
 Anizay (10,24 km). Cada mapa guarda sus propios planes, referencias e
-imagen. Anizay aún no trae imagen: sale como hoja cuadriculada con las
-coordenadas correctas, y puedes cargar tu propia captura en Mapa.
+imagen. Anizay trae la capa de relieve exportada del Workbench
+(carpeta anizay/topo), sin nombres de pueblos.
 
 Cómo publicarla
 Es una web estática: no necesita base de datos ni PHP. Sube la carpeta

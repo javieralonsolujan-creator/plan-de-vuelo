@@ -428,7 +428,8 @@ const MAPS={
  bw:{name:'Belleau Wood',km:12,mapW:12000,world:WORLD,details:'detalles.json',places:PLACES,
   minor:['Hill 193','Givry','Champillon','Outpost Bravo','Paris Farm','Le Verger Farm','Monneaux','Essomes-sur-Marne','Buire'],
   layers:{sat:{name:'Satélite',id:'sat',dir:'sat',W:4011,H:4011,n:4},topo:{name:'Relieve',id:'topo',dir:'topo',W:4096,H:4096,n:4}}},
- anizay:{name:'Anizay',km:10.24,mapW:10240,world:10240,details:null,places:[],minor:[],layers:{}}};
+ anizay:{name:'Anizay',km:10.24,mapW:10240,world:10240,details:null,places:[],minor:[],
+  layers:{topo:{name:'Relieve',id:'anizay-topo',dir:'anizay/topo',W:4096,H:4096,n:4}}}};
 const M=()=>MAPS[S.map]||MAPS.bw;
 const worldM=()=>S.layer==='custom'&&hasCustom()?S.mapW:M().world;
 /* cada mapa guarda su propia imagen, escala, capa y referencias */
