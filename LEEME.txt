@@ -31,8 +31,8 @@ Importante
   navegador (no se comparten entre dispositivos). Para pasarlos de uno a
   otro: Planes > Exportar todo (descarga un .json) y, en el otro
   dispositivo, Planes > Importar.
-- Si usas "Cargar otra imagen del mapa", también se queda solo en ese
-  navegador.
+- La app ya no permite subir mapas propios. Los mapas nuevos se añaden
+  al repositorio (sat/, topo/, anizay/...) y se publican con la web.
 
 Uso del mapa
 Las imágenes vienen del mod Belleau Wood y de capturas de terceros:
