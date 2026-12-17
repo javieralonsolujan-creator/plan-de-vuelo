@@ -168,7 +168,6 @@ textarea{min-height:180px;font:13px/1.4 ui-monospace,monospace}
 </div>
 <div id="sheet" hidden><div id="card" role="dialog" aria-modal="true"></div></div>
 <div id="toast" role="status"></div>
-<input type="file" id="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
 
 <script>
 {
@@ -389,8 +388,8 @@ function importSheet(){openSheet(`<h3>Importar planes</h3><p>Pega aquí un códi
 $('#mapBtn').onclick=mapSheet;
 function mapSheet(){const m=M(),ks=Object.keys(m.layers);openSheet(`<h3>Mapa y escala</h3>
  <div class="f"><label>Mapa del servidor</label><div class="btns" id="mapPick">${Object.entries(MAPS).map(([id,o])=>`<button data-map="${id}" class="${id===S.map?'on':''}">${esc(o.name)} (${o.km} km)</button>`).join('')}</div></div>
- <p>${isDef&&img.src?`Mapa de ${esc(m.name)} (${m.km} × ${m.km} km), capa ${m.layers[S.layer]?m.layers[S.layer].name:''}: ${img.W}×${img.H} px.${ks.length>1?' Cambia de capa con el botón del mapa ('+ks.map(k=>m.layers[k].name).join(' / ')+').':''}`:img.src?'Mapa cargado: '+esc(S.mapName||'imagen')+` (${img.W}×${img.H} px).`:`Sin imagen: estás usando una hoja cuadriculada de ${m.km} × ${m.km} km, el tamaño de ${esc(m.name)}. La cuadrícula y las coordenadas X / Z ya son las del mapa. Carga una captura del mapa del juego, recortada justo al borde del terreno y con el norte arriba.`}</p>
- <div class="btns f"><button class="pri" id="upB">${img.src&&!isDef?'Cambiar imagen del mapa':'Cargar otra imagen del mapa'}</button>${img.src&&!isDef?'<button class="danger" id="rmB">Volver al mapa por defecto</button>':''}</div>
+ <p>${isDef&&img.src?`Mapa de ${esc(m.name)} (${m.km} × ${m.km} km), capa ${m.layers[S.layer]?m.layers[S.layer].name:''}: ${img.W}×${img.H} px.${ks.length>1?' Cambia de capa con el botón del mapa ('+ks.map(k=>m.layers[k].name).join(' / ')+').':''}`:img.src?'Mapa cargado: '+esc(S.mapName||'imagen')+` (${img.W}×${img.H} px).`:`Sin imagen: estás usando una hoja cuadriculada de ${m.km} × ${m.km} km, el tamaño de ${esc(m.name)}. La cuadrícula y las coordenadas X / Z ya son las del mapa.`}</p>
+ ${img.src&&!isDef?'<div class="btns f"><button class="danger" id="rmB">Volver al mapa por defecto</button></div>':''}
  <div class="row f"><div><label for="mW">Ancho real del mapa (km)</label><input id="mW" class="num" type="number" step="0.01" inputmode="decimal" value="${+(S.mapW/1000).toFixed(3)}"></div><div><button id="calB" style="width:100%">Calibrar con 2 puntos</button></div></div>
  <div class="btns f"><button id="bwB">Usar el tamaño de ${esc(m.name)} (${m.km} km)</button></div>
  <p>Si sabes cuánto mide el mapa de lado a lado, escríbelo. Si no, usa “Calibrar”: toca dos puntos de distancia conocida (por ejemplo dos líneas de la cuadrícula de 1 km del propio mapa).</p>
@@ -398,7 +397,6 @@ function mapSheet(){const m=M(),ks=Object.keys(m.layers);openSheet(`<h3>Mapa y e
  <div class="btns f"><button id="gB" class="${S.showGrid?'on':''}">Cuadrícula ${S.showGrid?'visible':'oculta'}</button><button id="uB">Velocidad en ${S.spdUnit==='kt'?'nudos':'km/h'}</button><button id="dB">Distancia en ${S.distUnit==='nm'?'millas náuticas':'km'}</button></div>
  <p>Los rumbos se miden desde el norte de la imagen (arriba). Con declinación 0 coinciden con la brújula del juego. Las coordenadas son de 100 m desde la esquina inferior izquierda.</p>
  <div class="btns"><button class="pri" data-close>Listo</button></div>`);
- $('#upB').onclick=()=>$('#file').click();
  if($('#rmB'))$('#rmB').onclick=()=>confirmBox('¿Volver al mapa por defecto?','Se quita tu imagen y se vuelve al mapa de '+M().name+'. Tus planes se conservan.','Volver',removeMap);
  $('#mW').onchange=e=>{const v=parseFloat(e.target.value);if(v>0){S.mapW=v*1000;saveSettings();renderAll()}};
  $('#mG').onchange=e=>{const v=parseFloat(e.target.value);if(v>=10){S.grid=v;saveSettings();draw()}};
@@ -454,12 +452,6 @@ async function loadMap(k){const tok=++mapTok,L=M().layers,first=Object.keys(L)[0
  if(ly==='custom'){if(S.mapAsset)return setImg('/_blob/'+S.mapAsset,k);const b=await idb('get');if(tok!==mapTok)return;if(b)return setImg(URL.createObjectURL(b),k);isDef=true;ly=first}
  if(!ly)return setBlank();setTiles(L[ly],k)}
 $('#lyB').onclick=()=>{const opts=lyOpts();if(opts.length<2)return;const i=opts.indexOf(S.layer);S.layer=opts[(i+1)%opts.length];saveSettings();loadMap(true);toast('Capa: '+lyName(S.layer))};
-$('#file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;closeSheet();
- isDef=false;S.layer='custom';$('#lyB').textContent=lyName('custom');const ok=await setImg(URL.createObjectURL(f));if(!ok)return;S.mapName=f.name;
-  toast('Guardando el mapa…');const A=await cap('assets');let saved=false;
- if(A){try{const r=await A.upload(f);const old=S.mapAsset;S.mapAsset=r.id;S.mapLocal=false;saved=true;if(old&&old!==r.id)A.delete(old).catch(()=>{});idb('del');toast('Mapa guardado en tu cuenta')}catch(err){toast(err&&err.message?String(err.message):'No se pudo subir; se guarda en este dispositivo')}}
- if(!saved){await idb('put',f);S.mapLocal=true;S.mapAsset=null;toast('Mapa guardado en este dispositivo')}
- saveSettings();setTimeout(mapSheet,400)};
 async function removeMap(){const A=await cap('assets');if(A&&S.mapAsset)A.delete(S.mapAsset).catch(()=>{});idb('del');S.mapAsset=null;S.mapLocal=false;S.mapName='';S.mapW=M().mapW;S.layer=Object.keys(M().layers)[0]||'sat';saveSettings();loadMap()}
 function idb(op,val){return new Promise(res=>{try{const r=indexedDB.open('plan-vuelo',1);r.onupgradeneeded=()=>r.result.createObjectStore('f');r.onerror=()=>res(null);
  r.onsuccess=()=>{try{const t=r.result.transaction('f',op==='get'?'readonly':'readwrite'),s=t.objectStore('f');const key=S.map&&S.map!=='bw'?'map_'+S.map:'map',q=op==='get'?s.get(key):op==='put'?s.put(val,key):s.delete(key);q.onsuccess=()=>res(q.result);q.onerror=()=>res(null)}catch{res(null)}}}catch{res(null)}})}
