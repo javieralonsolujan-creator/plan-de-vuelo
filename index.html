@@ -120,7 +120,7 @@ textarea{min-height:180px;font:13px/1.4 ui-monospace,monospace}
  <div class="seg" role="group" aria-label="Herramienta">
   <button data-tool="pan" title="Mover el mapa y arrastrar puntos (1)"><svg class="i" viewBox="0 0 24 24"><path d="M12 2v20M2 12h20M12 2l-3 3M12 2l3 3M12 22l-3-3M12 22l3-3M2 12l3-3M2 12l3 3M22 12l-3-3M22 12l-3 3"/></svg> <span class="lbl">Mover</span></button>
   <button data-tool="add" title="Añadir puntos de ruta (2)"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="10" r="3"/><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/></svg> <span class="lbl">Añadir</span></button>
-  <button data-tool="mark" title="Añadir referencias visuales: molinos, iglesias, vías de tren… (4)"><svg class="i" viewBox="0 0 24 24"><path d="M5 21V4M5 4h12l-3 4 3 4H5"/></svg> <span class="lbl">Referencia</span></button><button data-tool="tac" title="Enemigos, aliados y zonas calientes (5)"><svg class="i" viewBox="0 0 24 24"><path d="M12 3l8 9-8 9-8-9z"/></svg> <span class="lbl">Táctico</span></button><button data-tool="ruler" title="Medir sin cambiar el plan (4)"><svg class="i" viewBox="0 0 24 24"><path d="M3 17L17 3l4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/></svg> <span class="lbl">Regla</span></button>
+  <button data-tool="mark" title="Añadir referencias visuales: molinos, iglesias, vías de tren… (4)"><svg class="i" viewBox="0 0 24 24"><path d="M5 21V4M5 4h12l-3 4 3 4H5"/></svg> <span class="lbl">Referencia</span></button><button data-tool="tac" title="Enemigos, aliados, morteros y zonas calientes (5)"><svg class="i" viewBox="0 0 24 24"><path d="M12 3l8 9-8 9-8-9z"/></svg> <span class="lbl">Táctico</span></button><button data-tool="ruler" title="Medir sin cambiar el plan (4)"><svg class="i" viewBox="0 0 24 24"><path d="M3 17L17 3l4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/></svg> <span class="lbl">Regla</span></button>
  </div>
  <button id="undoBtn" title="Deshacer (Ctrl+Z)"><svg class="i" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg> <span class="lbl">Deshacer</span></button>
  <span class="grow"></span>
@@ -286,7 +286,7 @@ function renderEd(){const p=P(),w=p.wps[sel];$('#ed').hidden=!w;if(!w){edFor=nul
  const st=stats(),l=st.legs[sel-1],n=st.legs[sel];
  $('#wInfo').textContent=`Punto ${sel+1} · cuadrícula ${gref(w)} · ${xz(w)} m`+(l?` · llegas con rumbo ${fB(l.b)}`:'')+(n?` · sales con rumbo ${fB(n.b)}`:'');}
 function renderAll(){renderHead();renderLog();draw();hint()}
-function hint(){const t={pan:'',add:'Toca el mapa para añadir puntos. Arrastra un punto para moverlo.',ruler:ruler.length===1?'Toca el segundo punto':'Regla: toca dos puntos para medir rumbo y distancia',mark:lineDraw?'Toca el mapa para seguir la línea. Pulsa Terminar al acabar.':'Toca el mapa para añadir una referencia, o toca una existente para editarla.',tac:lineDraw?'Toca el mapa para dibujar el contorno de la zona. Pulsa Terminar al acabar.':'Táctico: toca el mapa para marcar enemigos, aliados o zonas calientes.'}[tool];$('#lineDone').hidden=!lineDraw;
+function hint(){const t={pan:'',add:'Toca el mapa para añadir puntos. Arrastra un punto para moverlo.',ruler:ruler.length===1?'Toca el segundo punto':'Regla: toca dos puntos para medir rumbo y distancia',mark:lineDraw?'Toca el mapa para seguir la línea. Pulsa Terminar al acabar.':'Toca el mapa para añadir una referencia, o toca una existente para editarla.',tac:lineDraw?'Toca el mapa para dibujar el contorno de la zona. Pulsa Terminar al acabar.':'Táctico: toca el mapa para marcar enemigos, aliados, morteros o zonas calientes.'}[tool];$('#lineDone').hidden=!lineDraw;
  $('#hintT').textContent=calPts?(calPts.length<1?'Calibrar: toca el primer punto de referencia':'Calibrar: toca el segundo punto'):t;
  document.querySelectorAll('[data-tool]').forEach(b=>b.classList.toggle('on',b.dataset.tool===tool&&!calPts));map.className=calPts?'cal':tool}
 function select(i,center){sel=i;renderLog();draw();if(center&&P().wps[i])centerOn([P().wps[i]])}
@@ -561,6 +561,8 @@ const MK={mill:{n:'Molino',g:'<path d="M0 0L-7 -7M0 0L7 -7M0 0L7 7M0 0L-7 7"/><c
  infil:{n:'Inserción',tac:true,col:'#16823a',g:'<path d="M0 -9V8M-6 2L0 8L6 2M-8 -9H8"/>'},
  enemy:{n:'Enemigo',tac:true,red:true,g:'<path d="M0 -9L9 0L0 9L-9 0Z" fill="#d11a1a" stroke="none"/>'},
  ally:{n:'Aliado',tac:true,col:'#16823a',g:'<rect x="-8" y="-6" width="16" height="12" rx="1" fill="#16823a" stroke="none"/>'},
+ mortar:{n:'Mortero enemigo',tac:true,red:true,g:'<path d="M-4 5L4 -8" stroke-width="4"/><path d="M1.5 -3L7 7M-9 7H0"/>'},
+ mortarA:{n:'Mortero aliado',tac:true,col:'#16823a',g:'<path d="M-4 5L4 -8" stroke-width="4"/><path d="M1.5 -3L7 7M-9 7H0"/>'},
  fob:{n:'FOB aliado',tac:true,col:'#16823a',g:'<path d="M-9 8V-2L0 -9L9 -2V8Z" fill="#16823a" stroke="none"/><path d="M-4 8V2H4V8" stroke="#fff" stroke-width="1.8"/>'},
  baracuda:{n:'Baracuda',tac:true,col:'#16823a',g:'<text y=\"6\" text-anchor=\"middle\" font-size=\"17\" font-weight=\"700\" font-family=\"Barlow Condensed,sans-serif\" fill=\"#16823a\" stroke=\"none\">B</text>'},
  azor:{n:'Azor',tac:true,col:'#16823a',g:'<text y=\"6\" text-anchor=\"middle\" font-size=\"17\" font-weight=\"700\" font-family=\"Barlow Condensed,sans-serif\" fill=\"#16823a\" stroke=\"none\">A</text>'},
@@ -575,7 +577,7 @@ function segX(a,b,c,d){const r={x:b.x-a.x,y:b.y-a.y},q={x:d.x-c.x,y:d.y-c.y},den
 function threats(a,b){const A=toM(a),B=toM(b),hot=[];let en=null;
  for(const m of marks()){if(m.t==='hotc'&&m.x!=null){if(segDist(A,B,toM(m))<=(+m.r||300))hot.push(m.name||'zona caliente')}
   else if(m.t==='hotp'&&m.pts&&m.pts.length>2){const P=m.pts.map(toM);if(inPoly(A,P)||inPoly(B,P)||P.some((p,i)=>segX(A,B,p,P[(i+1)%P.length])))hot.push(m.name||'zona caliente')}
-  else if(m.t==='enemy'&&m.x!=null){const d=segDist(A,B,toM(m));if(d<ENEMY_WARN&&(!en||d<en.d))en={d,name:m.name||'enemigo'}}}
+  else if((m.t==='enemy'||m.t==='mortar')&&m.x!=null){const d=segDist(A,B,toM(m));if(d<ENEMY_WARN&&(!en||d<en.d))en={d,name:m.name||MK[m.t].n.toLowerCase()}}}
  return{hot,en}}
 let lineDraw=null;
 const marks=()=>Array.isArray(S.marks)?S.marks:(S.marks=[]);
