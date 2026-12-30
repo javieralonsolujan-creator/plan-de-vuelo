@@ -599,14 +599,14 @@ function markSheet(n,m){const isNew=!m,grp=m?grpOf(m.t):(tool==='tac'?'tac':'mar
  <div class="btns f" id="mkT">${Object.entries(MK).filter(([k])=>grpOf(k)===grp).map(([k,v])=>`<button data-k="${k}" class="${k===cur?'on':''}">${esc(v.n)}</button>`).join('')}</div>
  <div class="f" id="mkRw"><label for="mkR">Radio de la zona (m)</label><input id="mkR" class="num" type="number" inputmode="numeric" min="20" value="${m&&m.r?m.r:300}"></div><div class="f"><label for="mkN">Nombre o nota (opcional)</label><input id="mkN" value="${esc(m?m.name:'')}" placeholder="${grp==='tac'?'p. ej. BTR, AA, Equipo 2':'p. ej. Molino de Lucy'}"></div>
  <div class="btns">${isNew?'':'<button class="danger" id="mkDel">Eliminar</button>'}${!isNew&&MK[m.t].line?'<button id="mkMore">Añadir puntos</button>':''}<button data-close>Cancelar</button><button class="pri" id="mkOk">${isNew?'Añadir':'Guardar'}</button></div>`);
- let t=cur;const rr=()=>$('#mkRw').hidden=!MK[t].circle;rr();$('#mkT').onclick=e=>{const b=e.target.closest('button');if(!b)return;t=b.dataset.k;rr();$('#mkT').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b))};
+ let t=cur;const rr=()=>$('#mkRw').hidden=!MK[t].circle;rr();$('#mkT').onclick=e=>{const b=e.target.closest('button');if(!b)return;t=b.dataset.k;rr();$('#mkT').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));if(t==='other')$('#mkN').focus()};
  $('#mkOk').onclick=()=>{const name=$('#mkN').value.trim();
   const rad=Math.max(20,parseFloat($('#mkR').value)||300);if(isNew){const o={id:mkid(),t,name};if(MK[t].circle)o.r=rad;if(MK[t].line){o.pts=[n];lineDraw=o}else{o.x=n.x;o.y=n.y}marks().push(o)}
   else{m.name=name;if(!!MK[m.t].line===!!MK[t].line){m.t=t;if(MK[t].circle)m.r=rad}}
   if(isNew)marks()[marks().length-1].name=name;saveSettings();closeSheet();hint();draw();renderLog()};
  if($('#mkDel'))$('#mkDel').onclick=()=>{S.marks=marks().filter(x=>x!==m);if(lineDraw===m)lineDraw=null;saveSettings();closeSheet();hint();draw();renderLog()};
  if($('#mkMore'))$('#mkMore').onclick=()=>{lineDraw=m;closeSheet();hint();draw()};
- setTimeout(()=>$('#mkN').focus(),50)}
+ }
 function markTap(n,x,y){if(lineDraw){lineDraw.pts.push(n);saveSettings();draw();renderLogSoon();return}const m=hitMark(x,y,tool==='tac'?'tac':'mark');markSheet(n,m)}
 $('#lineDone').onclick=()=>{if(lineDraw&&lineDraw.pts.length<(lineDraw.t==='hotp'?3:2))S.marks=marks().filter(x=>x!==lineDraw);lineDraw=null;saveSettings();hint();draw();renderLog()};
 
